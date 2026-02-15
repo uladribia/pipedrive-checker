@@ -67,6 +67,11 @@ The CLI prints two Rich tables:
 
 With `--extended`, the CLI also prints all non-conforming late-stage deals by funnel with issue details.
 
+## Logging
+
+The CLI writes logs to `logs/pipedrive_checker.log` with rotation.
+Storage policy is bounded to under 1MB total (`450KB` x `2` files max).
+
 ## Validation
 
 ```bash

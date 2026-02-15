@@ -5,10 +5,12 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from pipedrive_checker.logging_config import configure_logging
 from pipedrive_checker.service import compute_deals_check_result, get_api_token
 
 app = typer.Typer(help="Pipedrive checker CLI")
 console = Console(width=160)
+logger = configure_logging()
 
 
 @app.callback()
@@ -25,9 +27,12 @@ def deals_check(
     ),
 ) -> None:
     """Output deal quality tables for open deals and late-stage funnel checks."""
+    logger.info("deals_check started | extended=%s", extended)
+
     try:
         token = get_api_token()
     except ValueError as error:
+        logger.error("Missing token: %s", error)
         console.print(f"[red]{error}[/red]")
         raise typer.Exit(code=1) from error
 
@@ -35,6 +40,7 @@ def deals_check(
         with httpx.Client() as client:
             result = compute_deals_check_result(client=client, token=token)
     except httpx.HTTPError as error:
+        logger.error("HTTP error while computing deals check: %s", error)
         console.print(f"[red]{error}[/red]")
         raise typer.Exit(code=1) from error
 
@@ -92,6 +98,13 @@ def deals_check(
             )
 
         console.print(extended_table)
+
+    logger.info(
+        "deals_check finished | open_deals=%s | without_activities=%s | non_conforming=%s",
+        result.open_deals_count,
+        result.open_deals_without_activities_count,
+        len(result.non_conforming_late_stage_deals),
+    )
 
 
 if __name__ == "__main__":
