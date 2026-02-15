@@ -80,6 +80,17 @@ def fetch_deal_activities_count(client: Any, token: str, deal_id: int) -> int:
     return len(payload.data or [])
 
 
+def get_deal_owner_name(deal: Deal) -> str:
+    """Return deal owner name from owner_name or nested user object."""
+    if deal.owner_name:
+        return deal.owner_name
+
+    if deal.user_id and isinstance(deal.user_id.get("name"), str):
+        return str(deal.user_id["name"])
+
+    return "Unknown"
+
+
 def classify_expected_close_date(expected_close_date: str | None, today: date) -> str:
     """Classify expected close date as missing, past, or ok."""
     if expected_close_date is None:
@@ -207,10 +218,12 @@ def compute_non_conforming_late_stage_deals(
             non_conforming.append(
                 NonConformingDeal(
                     funnel_name=pipeline_names.get(
-                        deal.pipeline_id, f"Pipeline {deal.pipeline_id}"
+                        deal.pipeline_id,
+                        f"Pipeline {deal.pipeline_id}",
                     ),
                     deal_id=deal.id,
                     deal_title=deal.title,
+                    deal_owner=get_deal_owner_name(deal),
                     issues=issues,
                 )
             )

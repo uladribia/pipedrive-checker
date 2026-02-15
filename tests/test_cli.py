@@ -41,6 +41,7 @@ def test_deals_check_outputs_table_on_success(monkeypatch) -> None:
                     funnel_name="Main Funnel",
                     deal_id=1,
                     deal_title="Deal 1",
+                    deal_owner="Alice",
                     issues=["Missing probability"],
                 )
             ],
@@ -76,6 +77,7 @@ def test_deals_check_outputs_extended_table(monkeypatch) -> None:
                     funnel_name="Main Funnel",
                     deal_id=123,
                     deal_title="Deal X",
+                    deal_owner="Bob",
                     issues=["Missing expected close date"],
                 )
             ],
@@ -91,6 +93,7 @@ def test_deals_check_outputs_extended_table(monkeypatch) -> None:
     assert result.exit_code == 0
     assert "Non-conforming Late-stage Deals (Extended)" in result.stdout
     assert "Deal X" in result.stdout
+    assert "Bob" in result.stdout
     assert "Missing expected close date" in result.stdout
 
 

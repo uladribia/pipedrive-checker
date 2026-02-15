@@ -37,6 +37,7 @@ class FakeClient:
                             "stage_id": 101,
                             "probability": None,
                             "expected_close_date": None,
+                            "owner_name": "Alice",
                         },
                         {
                             "id": 2,
@@ -45,6 +46,7 @@ class FakeClient:
                             "stage_id": 102,
                             "probability": 80,
                             "expected_close_date": "2020-03-01",
+                            "owner_name": "Bob",
                         },
                     ],
                 }
@@ -94,10 +96,12 @@ def test_compute_deals_check_result_counts_deals_without_activities() -> None:
     assert funnel_stats.deals_with_past_expected_close_date_percentage == 50.0
 
     assert len(result.non_conforming_late_stage_deals) == 2
+    assert result.non_conforming_late_stage_deals[0].deal_owner == "Alice"
     assert result.non_conforming_late_stage_deals[0].issues == [
         "Missing probability",
         "Missing expected close date",
     ]
+    assert result.non_conforming_late_stage_deals[1].deal_owner == "Bob"
     assert result.non_conforming_late_stage_deals[1].issues == [
         "Expected close date is in the past"
     ]

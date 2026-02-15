@@ -14,6 +14,8 @@ class Deal(BaseModel):
     pipeline_id: int | None = None
     probability: float | int | None = None
     expected_close_date: str | None = None
+    owner_name: str | None = None
+    user_id: dict[str, object] | None = None
 
 
 class DealsResponse(BaseModel):
@@ -88,6 +90,7 @@ class NonConformingDeal(BaseModel):
     funnel_name: str
     deal_id: int
     deal_title: str
+    deal_owner: str
     issues: list[str]
 
 

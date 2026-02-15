@@ -69,7 +69,7 @@ The CLI prints two Rich tables:
    - % without expected close date
    - % with past expected close date
 
-With `--extended`, the CLI also prints all non-conforming late-stage deals by funnel with issue details.
+With `--extended`, the CLI also prints all non-conforming late-stage deals by funnel, including deal owner and issue details.
 
 ## Logging
 
