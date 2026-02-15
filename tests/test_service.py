@@ -114,10 +114,35 @@ def test_get_api_token_loads_from_dotenv(tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("PIPEDRIVE_API_TOKEN", raising=False)
     (tmp_path / ".env").write_text("PIPEDRIVE_API_TOKEN=dotenv-token\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "pipedrive_checker.service.get_dotenv_candidates",
+        lambda: [tmp_path / ".env"],
+    )
 
     token = get_api_token()
 
     assert token == "dotenv-token"
+
+
+def test_get_api_token_loads_from_parent_dotenv(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It should load token from parent directories when run outside project root."""
+    nested_path = tmp_path / "nested" / "folder"
+    nested_path.mkdir(parents=True)
+    (tmp_path / ".env").write_text("PIPEDRIVE_API_TOKEN=parent-token\n", encoding="utf-8")
+
+    monkeypatch.chdir(nested_path)
+    monkeypatch.delenv("PIPEDRIVE_API_TOKEN", raising=False)
+    monkeypatch.setattr(
+        "pipedrive_checker.service.get_dotenv_candidates",
+        lambda: [nested_path / ".env", tmp_path / ".env"],
+    )
+
+    token = get_api_token()
+
+    assert token == "parent-token"
 
 
 def test_get_api_token_raises_when_missing(
@@ -127,6 +152,10 @@ def test_get_api_token_raises_when_missing(
     """It should raise when env token and dotenv token are missing."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("PIPEDRIVE_API_TOKEN", raising=False)
+    monkeypatch.setattr(
+        "pipedrive_checker.service.get_dotenv_candidates",
+        lambda: [tmp_path / ".env"],
+    )
 
     with pytest.raises(ValueError, match="PIPEDRIVE_API_TOKEN"):
         get_api_token()

@@ -13,6 +13,10 @@ def test_deals_check_exits_with_error_when_token_missing(tmp_path, monkeypatch) 
     """CLI should fail gracefully when API token env var is missing."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("PIPEDRIVE_API_TOKEN", raising=False)
+    monkeypatch.setattr(
+        "pipedrive_checker.service.get_dotenv_candidates",
+        lambda: [tmp_path / ".env"],
+    )
 
     result = runner.invoke(app, ["deals_check"])
 

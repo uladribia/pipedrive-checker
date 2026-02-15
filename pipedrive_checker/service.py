@@ -44,15 +44,43 @@ def load_token_from_dotenv(dotenv_path: Path) -> str | None:
     return None
 
 
+def get_dotenv_candidates() -> list[Path]:
+    """Return dotenv candidate paths to resolve token outside project root."""
+    cwd = Path.cwd().resolve()
+    repo_root = Path(__file__).resolve().parents[1]
+    home = Path.home()
+
+    candidates: list[Path] = [cwd / ".env"]
+    candidates.extend(parent / ".env" for parent in cwd.parents)
+    candidates.extend(
+        [
+            repo_root / ".env",
+            home / ".config" / "pipedrive-checker" / ".env",
+            home / ".pipedrive-checker.env",
+        ]
+    )
+
+    unique_candidates: list[Path] = []
+    seen: set[Path] = set()
+    for candidate in candidates:
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        unique_candidates.append(candidate)
+
+    return unique_candidates
+
+
 def get_api_token() -> str:
-    """Return the API token from environment or dotenv fallback."""
+    """Return the API token from environment or dotenv fallbacks."""
     token = os.getenv(PIPEDRIVE_TOKEN_ENV_VAR)
     if token:
         return token
 
-    dotenv_token = load_token_from_dotenv(Path(".env"))
-    if dotenv_token:
-        os.environ[PIPEDRIVE_TOKEN_ENV_VAR] = dotenv_token
+    for dotenv_path in get_dotenv_candidates():
+        dotenv_token = load_token_from_dotenv(dotenv_path)
+        if not dotenv_token:
+            continue
         return dotenv_token
 
     raise ValueError(f"Missing required environment variable: {PIPEDRIVE_TOKEN_ENV_VAR}")
