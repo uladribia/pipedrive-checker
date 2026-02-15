@@ -57,7 +57,8 @@ def test_deals_check_outputs_table_on_success(monkeypatch) -> None:
     assert "Pipedrive Deals Check" in result.stdout
     assert "Late-stage Open Deals by Funnel" in result.stdout
     assert "Main Funnel" in result.stdout
-    assert "% without or with past expected close date" in result.stdout
+    assert "% without expected close date" in result.stdout
+    assert "% with past expected close date" in result.stdout
     assert "33.33%" in result.stdout
 
 

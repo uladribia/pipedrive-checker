@@ -63,7 +63,8 @@ The CLI prints two Rich tables:
 2. Funnel late-stage quality metrics (for open deals in the last two stages of each funnel):
    - Number of open deals in the last two stages
    - % without probability
-   - % without or with past expected close date
+   - % without expected close date
+   - % with past expected close date
 
 With `--extended`, the CLI also prints all non-conforming late-stage deals by funnel with issue details.
 
