@@ -1,5 +1,7 @@
 """Tests for service logic."""
 
+from pathlib import Path
+
 import pytest
 
 from pipedrive_checker.models import DealsCheckResult
@@ -107,8 +109,23 @@ def test_compute_deals_check_result_counts_deals_without_activities() -> None:
     ]
 
 
-def test_get_api_token_raises_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """It should raise when env token is not set."""
+def test_get_api_token_loads_from_dotenv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It should load token from .env when environment variable is not exported."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("PIPEDRIVE_API_TOKEN", raising=False)
+    (tmp_path / ".env").write_text("PIPEDRIVE_API_TOKEN=dotenv-token\n", encoding="utf-8")
+
+    token = get_api_token()
+
+    assert token == "dotenv-token"
+
+
+def test_get_api_token_raises_when_missing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It should raise when env token and dotenv token are missing."""
+    monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("PIPEDRIVE_API_TOKEN", raising=False)
 
     with pytest.raises(ValueError, match="PIPEDRIVE_API_TOKEN"):

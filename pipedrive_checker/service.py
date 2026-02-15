@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from collections import defaultdict
 from datetime import date
+from pathlib import Path
 from typing import Any, Final
 
 from pipedrive_checker.models import (
@@ -24,12 +25,37 @@ PIPEDRIVE_BASE_URL: Final[str] = "https://api.pipedrive.com/v1"
 PIPEDRIVE_TOKEN_ENV_VAR: Final[str] = "PIPEDRIVE_API_TOKEN"
 
 
+def load_token_from_dotenv(dotenv_path: Path) -> str | None:
+    """Load API token value from a dotenv file if present."""
+    if not dotenv_path.exists():
+        return None
+
+    for raw_line in dotenv_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if not line.startswith(f"{PIPEDRIVE_TOKEN_ENV_VAR}="):
+            continue
+
+        value = line.split("=", maxsplit=1)[1].strip().strip('"').strip("'")
+        if value:
+            return value
+
+    return None
+
+
 def get_api_token() -> str:
-    """Return the API token from environment or raise a clear error."""
+    """Return the API token from environment or dotenv fallback."""
     token = os.getenv(PIPEDRIVE_TOKEN_ENV_VAR)
-    if not token:
-        raise ValueError(f"Missing required environment variable: {PIPEDRIVE_TOKEN_ENV_VAR}")
-    return token
+    if token:
+        return token
+
+    dotenv_token = load_token_from_dotenv(Path(".env"))
+    if dotenv_token:
+        os.environ[PIPEDRIVE_TOKEN_ENV_VAR] = dotenv_token
+        return dotenv_token
+
+    raise ValueError(f"Missing required environment variable: {PIPEDRIVE_TOKEN_ENV_VAR}")
 
 
 def fetch_open_deals(client: Any, token: str) -> list[Deal]:

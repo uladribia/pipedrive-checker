@@ -38,6 +38,8 @@ Set your token in environment variable `PIPEDRIVE_API_TOKEN`:
 export PIPEDRIVE_API_TOKEN="your_token_here"
 ```
 
+If the variable is not exported, the CLI also tries to read `PIPEDRIVE_API_TOKEN` from a local `.env` file.
+
 Run the command:
 
 ```bash

@@ -9,8 +9,9 @@ from pipedrive_checker.models import DealsCheckResult, FunnelLateStageStats, Non
 runner = CliRunner()
 
 
-def test_deals_check_exits_with_error_when_token_missing(monkeypatch) -> None:
+def test_deals_check_exits_with_error_when_token_missing(tmp_path, monkeypatch) -> None:
     """CLI should fail gracefully when API token env var is missing."""
+    monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("PIPEDRIVE_API_TOKEN", raising=False)
 
     result = runner.invoke(app, ["deals_check"])
