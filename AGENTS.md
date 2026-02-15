@@ -24,6 +24,13 @@ The task is **not done** unless this script passes.
 - Do not claim completion on failure.
 - If it fails, fix root causes and rerun.
 
+## Debugging
+Use application logs to debug runtime issues.
+
+- Log file: `logs/pipedrive_checker.log`
+- Rotation policy keeps total log storage under 1MB.
+- Do not commit log files.
+
 ## Commit Discipline (Hard Rule)
 After each completed code change, create a commit with a clear message.
 
