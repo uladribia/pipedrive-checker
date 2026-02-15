@@ -1,0 +1,75 @@
+# pipedrive-checker
+
+CLI tool to check open-deal hygiene metrics in Pipedrive.
+
+## OpenAPI endpoints used
+
+Based on Pipedrive OpenAPI v1 spec (`https://developers.pipedrive.com/docs/api/v1/openapi.yaml`):
+
+- `GET /deals` with `status=open` to retrieve open deals.
+- `GET /deals/{id}/activities` to list activities linked to each deal.
+- `GET /stages` to determine the last two stages per funnel.
+- `GET /pipelines` to show funnel names in output.
+
+## Requirements
+
+- Python 3.11+
+- `uv`
+
+## Setup
+
+Install dependencies and register a global terminal command:
+
+```bash
+bash scripts/install.sh
+```
+
+This makes `pipedrive-checker` callable from your terminal.
+If `~/.local/bin` is missing from `PATH`, the installer will prompt to update your shell config automatically.
+
+## Usage
+
+Set your token in environment variable `PIPEDRIVE_API_TOKEN`:
+
+```bash
+export PIPEDRIVE_API_TOKEN="your_token_here"
+```
+
+Run the command:
+
+```bash
+pipedrive-checker deals_check
+```
+
+Show extended list of non-conforming late-stage deals by funnel:
+
+```bash
+pipedrive-checker deals_check --extended
+```
+
+Alternative (without global install):
+
+```bash
+uv run pipedrive-checker deals_check
+```
+
+The CLI prints two Rich tables:
+
+1. Global open-deal activity metric:
+   - Open deals
+   - Open deals with no activities
+   - % of open deals with no activities
+
+2. Funnel late-stage quality metrics (for open deals in the last two stages of each funnel):
+   - Number of open deals in the last two stages
+   - % without probability
+   - % without expected close date
+   - % with expected close date already in the past
+
+With `--extended`, the CLI also prints all non-conforming late-stage deals by funnel with issue details.
+
+## Validation
+
+```bash
+bash scripts/validate.sh
+```

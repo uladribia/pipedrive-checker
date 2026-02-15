@@ -1,0 +1,111 @@
+"""Tests for service logic."""
+
+import pytest
+
+from pipedrive_checker.models import DealsCheckResult
+from pipedrive_checker.service import compute_deals_check_result, get_api_token
+
+
+class FakeResponse:
+    """Small fake response object for testing."""
+
+    def __init__(self, payload: dict) -> None:
+        self._payload = payload
+
+    def raise_for_status(self) -> None:
+        """Mimic successful status handling."""
+
+    def json(self) -> dict:
+        """Return configured payload."""
+        return self._payload
+
+
+class FakeClient:
+    """A fake http client returning predefined payloads by URL."""
+
+    def get(self, url: str, params: dict, timeout: float) -> FakeResponse:  # noqa: ARG002
+        """Return fake data for service endpoints."""
+        if url.endswith("/deals"):
+            return FakeResponse(
+                {
+                    "success": True,
+                    "data": [
+                        {
+                            "id": 1,
+                            "title": "Deal 1",
+                            "pipeline_id": 10,
+                            "stage_id": 101,
+                            "probability": None,
+                            "expected_close_date": None,
+                        },
+                        {
+                            "id": 2,
+                            "title": "Deal 2",
+                            "pipeline_id": 10,
+                            "stage_id": 102,
+                            "probability": 80,
+                            "expected_close_date": "2020-03-01",
+                        },
+                    ],
+                }
+            )
+        if url.endswith("/stages"):
+            return FakeResponse(
+                {
+                    "success": True,
+                    "data": [
+                        {"id": 100, "pipeline_id": 10, "name": "Stage A", "order_nr": 1},
+                        {"id": 101, "pipeline_id": 10, "name": "Stage B", "order_nr": 2},
+                        {"id": 102, "pipeline_id": 10, "name": "Stage C", "order_nr": 3},
+                    ],
+                }
+            )
+        if url.endswith("/pipelines"):
+            return FakeResponse(
+                {
+                    "success": True,
+                    "data": [
+                        {"id": 10, "name": "Main Funnel"},
+                    ],
+                }
+            )
+        if url.endswith("/deals/1/activities"):
+            return FakeResponse({"success": True, "data": []})
+        if url.endswith("/deals/2/activities"):
+            return FakeResponse({"success": True, "data": [{"id": 101}]})
+        raise AssertionError(f"Unexpected URL: {url}")
+
+
+def test_compute_deals_check_result_counts_deals_without_activities() -> None:
+    """It should compute activity and funnel late-stage metrics correctly."""
+    result = compute_deals_check_result(client=FakeClient(), token="token")
+
+    assert isinstance(result, DealsCheckResult)
+    assert result.open_deals_count == 2
+    assert result.open_deals_without_activities_count == 1
+    assert result.open_deals_without_activities_percentage == 50.0
+
+    assert len(result.funnel_late_stage_stats) == 1
+    funnel_stats = result.funnel_late_stage_stats[0]
+    assert funnel_stats.funnel_name == "Main Funnel"
+    assert funnel_stats.open_deals_in_last_two_stages_count == 2
+    assert funnel_stats.deals_without_probability_percentage == 50.0
+    assert funnel_stats.deals_without_expected_close_date_percentage == 50.0
+    assert funnel_stats.deals_with_past_expected_close_date_percentage == 50.0
+
+    assert len(result.non_conforming_late_stage_deals) == 2
+    assert result.non_conforming_late_stage_deals[0].issues == [
+        "Missing probability",
+        "Missing expected close date",
+    ]
+    assert result.non_conforming_late_stage_deals[1].issues == [
+        "Expected close date is in the past"
+    ]
+
+
+def test_get_api_token_raises_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It should raise when env token is not set."""
+    monkeypatch.delenv("PIPEDRIVE_API_TOKEN", raising=False)
+
+    with pytest.raises(ValueError, match="PIPEDRIVE_API_TOKEN"):
+        get_api_token()

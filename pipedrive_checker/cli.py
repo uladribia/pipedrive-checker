@@ -1,0 +1,92 @@
+"""Typer CLI entrypoint for Pipedrive deals checks."""
+
+import httpx
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from pipedrive_checker.service import compute_deals_check_result, get_api_token
+
+app = typer.Typer(help="Pipedrive checker CLI")
+console = Console()
+
+
+@app.callback()
+def main() -> None:
+    """Pipedrive checker CLI."""
+
+
+@app.command("deals_check")
+def deals_check(
+    extended: bool = typer.Option(
+        False,
+        "--extended",
+        help="List all non-conforming late-stage deals by funnel.",
+    ),
+) -> None:
+    """Output deal quality tables for open deals and late-stage funnel checks."""
+    try:
+        token = get_api_token()
+    except ValueError as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+
+    try:
+        with httpx.Client() as client:
+            result = compute_deals_check_result(client=client, token=token)
+    except httpx.HTTPError as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+
+    summary_table = Table(title="Pipedrive Deals Check")
+    summary_table.add_column("Metric", style="cyan", no_wrap=True)
+    summary_table.add_column("Value", style="magenta")
+    summary_table.add_row("Open deals", str(result.open_deals_count))
+    summary_table.add_row(
+        "Open deals with no activities",
+        str(result.open_deals_without_activities_count),
+    )
+    summary_table.add_row(
+        "% of open deals with no activities",
+        f"{result.open_deals_without_activities_percentage:.2f}%",
+    )
+
+    funnel_table = Table(title="Late-stage Open Deals by Funnel")
+    funnel_table.add_column("Funnel", style="cyan")
+    funnel_table.add_column("Open deals in last 2 stages", justify="right")
+    funnel_table.add_column("% without probability", justify="right")
+    funnel_table.add_column("% without close date", justify="right")
+    funnel_table.add_column("% with past close date", justify="right")
+
+    for stats in result.funnel_late_stage_stats:
+        funnel_table.add_row(
+            stats.funnel_name,
+            str(stats.open_deals_in_last_two_stages_count),
+            f"{stats.deals_without_probability_percentage:.2f}%",
+            f"{stats.deals_without_expected_close_date_percentage:.2f}%",
+            f"{stats.deals_with_past_expected_close_date_percentage:.2f}%",
+        )
+
+    console.print(summary_table)
+    console.print(funnel_table)
+
+    if extended:
+        extended_table = Table(title="Non-conforming Late-stage Deals (Extended)")
+        extended_table.add_column("Funnel", style="cyan")
+        extended_table.add_column("Deal ID", justify="right")
+        extended_table.add_column("Deal title")
+        extended_table.add_column("Issues")
+
+        for deal in result.non_conforming_late_stage_deals:
+            extended_table.add_row(
+                deal.funnel_name,
+                str(deal.deal_id),
+                deal.deal_title,
+                "; ".join(deal.issues),
+            )
+
+        console.print(extended_table)
+
+
+if __name__ == "__main__":
+    app()

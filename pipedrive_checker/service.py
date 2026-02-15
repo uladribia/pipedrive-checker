@@ -1,0 +1,246 @@
+"""Service layer for interacting with Pipedrive and computing deal activity metrics."""
+
+from __future__ import annotations
+
+import os
+from collections import defaultdict
+from datetime import date
+from typing import Any, Final
+
+from pipedrive_checker.models import (
+    ActivitiesResponse,
+    Deal,
+    DealsCheckResult,
+    DealsResponse,
+    FunnelLateStageStats,
+    NonConformingDeal,
+    Pipeline,
+    PipelinesResponse,
+    Stage,
+    StagesResponse,
+)
+
+PIPEDRIVE_BASE_URL: Final[str] = "https://api.pipedrive.com/v1"
+PIPEDRIVE_TOKEN_ENV_VAR: Final[str] = "PIPEDRIVE_API_TOKEN"
+
+
+def get_api_token() -> str:
+    """Return the API token from environment or raise a clear error."""
+    token = os.getenv(PIPEDRIVE_TOKEN_ENV_VAR)
+    if not token:
+        raise ValueError(f"Missing required environment variable: {PIPEDRIVE_TOKEN_ENV_VAR}")
+    return token
+
+
+def fetch_open_deals(client: Any, token: str) -> list[Deal]:
+    """Fetch open deals from Pipedrive using GET /deals with status=open."""
+    response = client.get(
+        f"{PIPEDRIVE_BASE_URL}/deals",
+        params={"api_token": token, "status": "open", "start": 0, "limit": 500},
+        timeout=30.0,
+    )
+    response.raise_for_status()
+    payload = DealsResponse.model_validate(response.json())
+    return payload.data or []
+
+
+def fetch_stages(client: Any, token: str) -> list[Stage]:
+    """Fetch all stages from Pipedrive using GET /stages."""
+    response = client.get(
+        f"{PIPEDRIVE_BASE_URL}/stages",
+        params={"api_token": token},
+        timeout=30.0,
+    )
+    response.raise_for_status()
+    payload = StagesResponse.model_validate(response.json())
+    return payload.data or []
+
+
+def fetch_pipelines(client: Any, token: str) -> list[Pipeline]:
+    """Fetch all pipelines from Pipedrive using GET /pipelines."""
+    response = client.get(
+        f"{PIPEDRIVE_BASE_URL}/pipelines",
+        params={"api_token": token},
+        timeout=30.0,
+    )
+    response.raise_for_status()
+    payload = PipelinesResponse.model_validate(response.json())
+    return payload.data or []
+
+
+def fetch_deal_activities_count(client: Any, token: str, deal_id: int) -> int:
+    """Fetch activities for a single deal and return how many activities are linked."""
+    response = client.get(
+        f"{PIPEDRIVE_BASE_URL}/deals/{deal_id}/activities",
+        params={"api_token": token, "start": 0, "limit": 500},
+        timeout=30.0,
+    )
+    response.raise_for_status()
+    payload = ActivitiesResponse.model_validate(response.json())
+    return len(payload.data or [])
+
+
+def classify_expected_close_date(expected_close_date: str | None, today: date) -> str:
+    """Classify expected close date as missing, past, or ok."""
+    if expected_close_date is None:
+        return "missing"
+
+    try:
+        parsed_expected_close_date = date.fromisoformat(expected_close_date)
+    except ValueError:
+        return "missing"
+
+    if parsed_expected_close_date < today:
+        return "past"
+
+    return "ok"
+
+
+def get_last_two_stage_ids_by_pipeline(stages: list[Stage]) -> dict[int, set[int]]:
+    """Return stage IDs for the last two stages of each pipeline."""
+    stages_by_pipeline: dict[int, list[Stage]] = defaultdict(list)
+    for stage in stages:
+        stages_by_pipeline[stage.pipeline_id].append(stage)
+
+    last_two_stage_ids_by_pipeline: dict[int, set[int]] = {}
+    for pipeline_id, pipeline_stages in stages_by_pipeline.items():
+        ordered_stages = sorted(pipeline_stages, key=lambda current_stage: current_stage.order_nr)
+        last_two_stage_ids_by_pipeline[pipeline_id] = {stage.id for stage in ordered_stages[-2:]}
+
+    return last_two_stage_ids_by_pipeline
+
+
+def compute_funnel_late_stage_stats(
+    open_deals: list[Deal],
+    stages: list[Stage],
+    pipelines: list[Pipeline],
+    today: date | None = None,
+) -> list[FunnelLateStageStats]:
+    """Compute funnel metrics for open deals in last two stages by pipeline."""
+    reference_date = today or date.today()
+    last_two_stage_ids_by_pipeline = get_last_two_stage_ids_by_pipeline(stages=stages)
+    pipeline_names = {pipeline.id: pipeline.name for pipeline in pipelines}
+    stats: list[FunnelLateStageStats] = []
+
+    for pipeline_id, stage_ids in last_two_stage_ids_by_pipeline.items():
+        deals_in_late_stages = [
+            deal
+            for deal in open_deals
+            if deal.pipeline_id == pipeline_id and deal.stage_id in stage_ids
+        ]
+        total = len(deals_in_late_stages)
+
+        if total == 0:
+            without_probability_percentage = 0.0
+            without_expected_close_date_percentage = 0.0
+            with_past_expected_close_date_percentage = 0.0
+        else:
+            missing_probability_count = sum(
+                1 for deal in deals_in_late_stages if deal.probability is None
+            )
+            missing_expected_close_date_count = sum(
+                1
+                for deal in deals_in_late_stages
+                if classify_expected_close_date(deal.expected_close_date, reference_date)
+                == "missing"
+            )
+            past_expected_close_date_count = sum(
+                1
+                for deal in deals_in_late_stages
+                if classify_expected_close_date(deal.expected_close_date, reference_date) == "past"
+            )
+            without_probability_percentage = (missing_probability_count / total) * 100
+            without_expected_close_date_percentage = (
+                missing_expected_close_date_count / total
+            ) * 100
+            with_past_expected_close_date_percentage = (
+                past_expected_close_date_count / total
+            ) * 100
+
+        stats.append(
+            FunnelLateStageStats(
+                funnel_name=pipeline_names.get(pipeline_id, f"Pipeline {pipeline_id}"),
+                open_deals_in_last_two_stages_count=total,
+                deals_without_probability_percentage=without_probability_percentage,
+                deals_without_expected_close_date_percentage=without_expected_close_date_percentage,
+                deals_with_past_expected_close_date_percentage=with_past_expected_close_date_percentage,
+            )
+        )
+
+    return sorted(stats, key=lambda current_stats: current_stats.funnel_name)
+
+
+def compute_non_conforming_late_stage_deals(
+    open_deals: list[Deal],
+    stages: list[Stage],
+    pipelines: list[Pipeline],
+    today: date | None = None,
+) -> list[NonConformingDeal]:
+    """List late-stage open deals that fail probability/date checks, grouped by funnel."""
+    reference_date = today or date.today()
+    last_two_stage_ids_by_pipeline = get_last_two_stage_ids_by_pipeline(stages=stages)
+    pipeline_names = {pipeline.id: pipeline.name for pipeline in pipelines}
+    non_conforming: list[NonConformingDeal] = []
+
+    for deal in open_deals:
+        if deal.pipeline_id is None or deal.stage_id is None:
+            continue
+        if deal.pipeline_id not in last_two_stage_ids_by_pipeline:
+            continue
+        if deal.stage_id not in last_two_stage_ids_by_pipeline[deal.pipeline_id]:
+            continue
+
+        issues: list[str] = []
+        if deal.probability is None:
+            issues.append("Missing probability")
+
+        close_date_status = classify_expected_close_date(deal.expected_close_date, reference_date)
+        if close_date_status == "missing":
+            issues.append("Missing expected close date")
+        elif close_date_status == "past":
+            issues.append("Expected close date is in the past")
+
+        if issues:
+            non_conforming.append(
+                NonConformingDeal(
+                    funnel_name=pipeline_names.get(
+                        deal.pipeline_id, f"Pipeline {deal.pipeline_id}"
+                    ),
+                    deal_id=deal.id,
+                    deal_title=deal.title,
+                    issues=issues,
+                )
+            )
+
+    return sorted(non_conforming, key=lambda deal: (deal.funnel_name, deal.deal_id))
+
+
+def compute_deals_check_result(client: Any, token: str) -> DealsCheckResult:
+    """Compute deal quality metrics for open deals."""
+    open_deals = fetch_open_deals(client=client, token=token)
+    stages = fetch_stages(client=client, token=token)
+    pipelines = fetch_pipelines(client=client, token=token)
+    deals_without_activities_count = 0
+
+    for deal in open_deals:
+        activities_count = fetch_deal_activities_count(client=client, token=token, deal_id=deal.id)
+        if activities_count == 0:
+            deals_without_activities_count += 1
+
+    funnel_late_stage_stats = compute_funnel_late_stage_stats(
+        open_deals=open_deals,
+        stages=stages,
+        pipelines=pipelines,
+    )
+    non_conforming_late_stage_deals = compute_non_conforming_late_stage_deals(
+        open_deals=open_deals,
+        stages=stages,
+        pipelines=pipelines,
+    )
+
+    return DealsCheckResult(
+        open_deals_count=len(open_deals),
+        open_deals_without_activities_count=deals_without_activities_count,
+        funnel_late_stage_stats=funnel_late_stage_stats,
+        non_conforming_late_stage_deals=non_conforming_late_stage_deals,
+    )
