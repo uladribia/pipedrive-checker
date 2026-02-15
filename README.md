@@ -3,6 +3,7 @@
 CLI tool to check open-deal hygiene metrics in Pipedrive.
 
 Current release target: **v0.1.0a1 (first alpha)**.
+See `CHANGELOG.md` for release notes.
 
 ## OpenAPI endpoints used
 

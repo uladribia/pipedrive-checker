@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [0.1.0a1] - 2026-02-15
+
+### Added
+- Typer CLI command `deals_check` with Rich table output.
+- Open deals activity check (`% of open deals with no activities`).
+- Funnel late-stage checks (last two stages by funnel):
+  - `% without probability`
+  - `% without expected close date`
+  - `% with past expected close date`
+- `--extended` option to list non-conforming late-stage deals by funnel.
+- Rotating file logging with bounded storage policy (< 1MB total).
+- Install script (`scripts/install.sh`) and validation script (`scripts/validate.sh`).
+
+### Changed
+- Packaging configured for terminal entrypoint `pipedrive-checker`.
+- Release version set to `0.1.0a1` (first alpha).
+
+### Quality
+- Added mocked tests for service, CLI, and logging behavior.
+- Validation pipeline enforced via `scripts/validate.sh`.
