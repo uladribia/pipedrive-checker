@@ -8,7 +8,7 @@ from rich.table import Table
 from pipedrive_checker.service import compute_deals_check_result, get_api_token
 
 app = typer.Typer(help="Pipedrive checker CLI")
-console = Console()
+console = Console(width=160)
 
 
 @app.callback()
@@ -55,16 +55,22 @@ def deals_check(
     funnel_table.add_column("Funnel", style="cyan")
     funnel_table.add_column("Open deals in last 2 stages", justify="right")
     funnel_table.add_column("% without probability", justify="right")
-    funnel_table.add_column("% without close date", justify="right")
-    funnel_table.add_column("% with past close date", justify="right")
+    funnel_table.add_column(
+        "% without or with past expected close date",
+        justify="right",
+        no_wrap=True,
+    )
 
     for stats in result.funnel_late_stage_stats:
+        without_or_past_close_date_percentage = (
+            stats.deals_without_expected_close_date_percentage
+            + stats.deals_with_past_expected_close_date_percentage
+        )
         funnel_table.add_row(
             stats.funnel_name,
             str(stats.open_deals_in_last_two_stages_count),
             f"{stats.deals_without_probability_percentage:.2f}%",
-            f"{stats.deals_without_expected_close_date_percentage:.2f}%",
-            f"{stats.deals_with_past_expected_close_date_percentage:.2f}%",
+            f"{without_or_past_close_date_percentage:.2f}%",
         )
 
     console.print(summary_table)
