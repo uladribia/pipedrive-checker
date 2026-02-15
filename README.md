@@ -2,6 +2,8 @@
 
 CLI tool to check open-deal hygiene metrics in Pipedrive.
 
+Current release target: **v0.1.0a1 (first alpha)**.
+
 ## OpenAPI endpoints used
 
 Based on Pipedrive OpenAPI v1 spec (`https://developers.pipedrive.com/docs/api/v1/openapi.yaml`):
@@ -72,6 +74,20 @@ With `--extended`, the CLI also prints all non-conforming late-stage deals by fu
 
 The CLI writes logs to `logs/pipedrive_checker.log` with rotation.
 Storage policy is bounded to under 1MB total (`450KB` x `2` files max).
+
+## Alpha distribution
+
+Build package artifacts:
+
+```bash
+uv build
+```
+
+Install locally from the built wheel (example):
+
+```bash
+uv tool install --force dist/pipedrive_checker-0.1.0a1-py3-none-any.whl
+```
 
 ## Validation
 

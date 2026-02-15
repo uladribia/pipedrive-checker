@@ -135,20 +135,23 @@ def compute_funnel_late_stage_stats(
             without_expected_close_date_percentage = 0.0
             with_past_expected_close_date_percentage = 0.0
         else:
-            missing_probability_count = sum(
-                1 for deal in deals_in_late_stages if deal.probability is None
-            )
-            missing_expected_close_date_count = sum(
-                1
-                for deal in deals_in_late_stages
-                if classify_expected_close_date(deal.expected_close_date, reference_date)
-                == "missing"
-            )
-            past_expected_close_date_count = sum(
-                1
-                for deal in deals_in_late_stages
-                if classify_expected_close_date(deal.expected_close_date, reference_date) == "past"
-            )
+            missing_probability_count = 0
+            missing_expected_close_date_count = 0
+            past_expected_close_date_count = 0
+
+            for deal in deals_in_late_stages:
+                if deal.probability is None:
+                    missing_probability_count += 1
+
+                close_date_status = classify_expected_close_date(
+                    deal.expected_close_date,
+                    reference_date,
+                )
+                if close_date_status == "missing":
+                    missing_expected_close_date_count += 1
+                elif close_date_status == "past":
+                    past_expected_close_date_count += 1
+
             without_probability_percentage = (missing_probability_count / total) * 100
             without_expected_close_date_percentage = (
                 missing_expected_close_date_count / total
