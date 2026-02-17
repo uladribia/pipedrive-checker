@@ -9,6 +9,16 @@ from pipedrive_checker.models import DealsCheckResult, FunnelLateStageStats, Non
 runner = CliRunner()
 
 
+def test_version_flag_prints_version_and_exits() -> None:
+    """--version should print the package version and exit cleanly."""
+    from importlib.metadata import version as package_version
+
+    result = runner.invoke(app, ["--version"])
+
+    assert result.exit_code == 0
+    assert package_version("pipedrive-checker") in result.stdout
+
+
 def test_deals_check_exits_with_error_when_token_missing(tmp_path, monkeypatch) -> None:
     """CLI should fail gracefully when API token env var is missing."""
     monkeypatch.chdir(tmp_path)

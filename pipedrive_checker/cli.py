@@ -1,5 +1,7 @@
 """Typer CLI entrypoint for Pipedrive deals checks."""
 
+from importlib.metadata import version as package_version
+
 import httpx
 import typer
 from rich.console import Console
@@ -13,8 +15,22 @@ console = Console(width=160)
 logger = configure_logging()
 
 
+def _version_callback(value: bool) -> None:
+    if value:
+        console.print(package_version("pipedrive-checker"))
+        raise typer.Exit()
+
+
 @app.callback()
-def main() -> None:
+def main(
+    version: bool = typer.Option(
+        None,
+        "--version",
+        callback=_version_callback,
+        is_eager=True,
+        help="Show version and exit.",
+    ),
+) -> None:
     """Pipedrive checker CLI."""
 
 
