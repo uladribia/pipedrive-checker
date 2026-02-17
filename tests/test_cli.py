@@ -28,14 +28,19 @@ def test_deals_check_outputs_table_on_success(monkeypatch) -> None:
     """CLI should print tables when the check succeeds."""
     monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "token")
 
-    def fake_compute_deals_check_result(client: object, token: str) -> DealsCheckResult:  # noqa: ARG001
+    def fake_compute_deals_check_result(
+        client: object,
+        token: str,
+        late_stages_count: int,
+    ) -> DealsCheckResult:  # noqa: ARG001
+        assert late_stages_count == 2
         return DealsCheckResult(
             open_deals_count=10,
             open_deals_without_activities_count=4,
             funnel_late_stage_stats=[
                 FunnelLateStageStats(
                     funnel_name="Main Funnel",
-                    open_deals_in_last_two_stages_count=3,
+                    open_deals_in_late_stages_count=3,
                     deals_without_probability_percentage=33.33,
                     deals_without_expected_close_date_percentage=33.33,
                     deals_with_past_expected_close_date_percentage=33.33,
@@ -73,7 +78,12 @@ def test_deals_check_outputs_extended_table(monkeypatch) -> None:
     """CLI should print the extended non-conforming deals table with --extended."""
     monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "token")
 
-    def fake_compute_deals_check_result(client: object, token: str) -> DealsCheckResult:  # noqa: ARG001
+    def fake_compute_deals_check_result(
+        client: object,
+        token: str,
+        late_stages_count: int,
+    ) -> DealsCheckResult:  # noqa: ARG001
+        assert late_stages_count == 2
         return DealsCheckResult(
             open_deals_count=2,
             open_deals_without_activities_count=1,
@@ -110,7 +120,12 @@ def test_deals_check_exits_with_error_on_http_failure(monkeypatch) -> None:
     request = httpx.Request("GET", "https://api.pipedrive.com/v1/deals")
     response = httpx.Response(status_code=500, request=request)
 
-    def fake_compute_deals_check_result(client: object, token: str) -> DealsCheckResult:  # noqa: ARG001
+    def fake_compute_deals_check_result(
+        client: object,
+        token: str,
+        late_stages_count: int,
+    ) -> DealsCheckResult:  # noqa: ARG001
+        assert late_stages_count == 2
         raise httpx.HTTPStatusError(
             "Server error from Pipedrive",
             request=request,
@@ -126,3 +141,53 @@ def test_deals_check_exits_with_error_on_http_failure(monkeypatch) -> None:
 
     assert result.exit_code == 1
     assert "Server error from Pipedrive" in result.stdout
+
+
+def test_deals_check_passes_custom_stages_and_updates_header(monkeypatch) -> None:
+    """CLI should pass --stages to service and reflect it in table header."""
+    monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "token")
+
+    def fake_compute_deals_check_result(
+        client: object,
+        token: str,
+        late_stages_count: int,
+    ) -> DealsCheckResult:  # noqa: ARG001
+        assert late_stages_count == 3
+        return DealsCheckResult(
+            open_deals_count=1,
+            open_deals_without_activities_count=0,
+            funnel_late_stage_stats=[],
+            non_conforming_late_stage_deals=[],
+        )
+
+    monkeypatch.setattr(
+        "pipedrive_checker.cli.compute_deals_check_result",
+        fake_compute_deals_check_result,
+    )
+
+    result = runner.invoke(app, ["deals_check", "--stages", "3"])
+
+    assert result.exit_code == 0
+    assert "Late-stage Open Deals by Funnel" in result.stdout
+
+
+def test_deals_check_exits_with_error_on_invalid_stages_request(monkeypatch) -> None:
+    """CLI should fail gracefully when requested stages exceed available stages."""
+    monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "token")
+
+    def fake_compute_deals_check_result(
+        client: object,
+        token: str,
+        late_stages_count: int,
+    ) -> DealsCheckResult:  # noqa: ARG001
+        raise ValueError("Requested late stages exceeds available stages")
+
+    monkeypatch.setattr(
+        "pipedrive_checker.cli.compute_deals_check_result",
+        fake_compute_deals_check_result,
+    )
+
+    result = runner.invoke(app, ["deals_check", "--stages", "5"])
+
+    assert result.exit_code == 1
+    assert "Requested late stages exceeds available stages" in result.stdout

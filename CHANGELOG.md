@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - New late-stage funnel metric: `% without activities with expected close date set in the future`.
+- New CLI option `--stages` for `deals_check` to configure how many latest stages are included in late-stage metrics.
+
+### Changed
+- Late-stage computations now support configurable stage depth (default remains `2`).
+- `deals_check` now exits with a clear error when `--stages` exceeds available stages in any pipeline.
 
 ## [0.1.0a1] - 2026-02-15
 

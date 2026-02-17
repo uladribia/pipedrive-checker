@@ -174,35 +174,54 @@ def has_expected_close_date_in_future(expected_close_date: str | None, today: da
     return parsed_expected_close_date > today
 
 
-def get_last_two_stage_ids_by_pipeline(stages: list[Stage]) -> dict[int, set[int]]:
-    """Return stage IDs for the last two stages of each pipeline."""
+def get_last_stage_ids_by_pipeline(
+    stages: list[Stage],
+    late_stages_count: int,
+) -> dict[int, set[int]]:
+    """Return stage IDs for the requested number of last stages of each pipeline."""
+    if late_stages_count < 1:
+        raise ValueError("--stages must be at least 1")
+
     stages_by_pipeline: dict[int, list[Stage]] = defaultdict(list)
     for stage in stages:
         stages_by_pipeline[stage.pipeline_id].append(stage)
 
-    last_two_stage_ids_by_pipeline: dict[int, set[int]] = {}
+    last_stage_ids_by_pipeline: dict[int, set[int]] = {}
     for pipeline_id, pipeline_stages in stages_by_pipeline.items():
-        ordered_stages = sorted(pipeline_stages, key=lambda current_stage: current_stage.order_nr)
-        last_two_stage_ids_by_pipeline[pipeline_id] = {stage.id for stage in ordered_stages[-2:]}
+        if late_stages_count > len(pipeline_stages):
+            raise ValueError(
+                "Requested late stages exceeds available stages "
+                f"for pipeline {pipeline_id}: requested {late_stages_count}, "
+                f"available {len(pipeline_stages)}"
+            )
 
-    return last_two_stage_ids_by_pipeline
+        ordered_stages = sorted(pipeline_stages, key=lambda current_stage: current_stage.order_nr)
+        last_stage_ids_by_pipeline[pipeline_id] = {
+            stage.id for stage in ordered_stages[-late_stages_count:]
+        }
+
+    return last_stage_ids_by_pipeline
 
 
 def compute_funnel_late_stage_stats(
     open_deals: list[Deal],
     stages: list[Stage],
     pipelines: list[Pipeline],
+    late_stages_count: int = 2,
     activities_count_by_deal: dict[int, int] | None = None,
     today: date | None = None,
 ) -> list[FunnelLateStageStats]:
-    """Compute funnel metrics for open deals in last two stages by pipeline."""
+    """Compute funnel metrics for open deals in requested number of late stages by pipeline."""
     reference_date = today or date.today()
     activities_by_deal = activities_count_by_deal or {}
-    last_two_stage_ids_by_pipeline = get_last_two_stage_ids_by_pipeline(stages=stages)
+    last_stage_ids_by_pipeline = get_last_stage_ids_by_pipeline(
+        stages=stages,
+        late_stages_count=late_stages_count,
+    )
     pipeline_names = {pipeline.id: pipeline.name for pipeline in pipelines}
     stats: list[FunnelLateStageStats] = []
 
-    for pipeline_id, stage_ids in last_two_stage_ids_by_pipeline.items():
+    for pipeline_id, stage_ids in last_stage_ids_by_pipeline.items():
         deals_in_late_stages = [
             deal
             for deal in open_deals
@@ -254,7 +273,7 @@ def compute_funnel_late_stage_stats(
         stats.append(
             FunnelLateStageStats(
                 funnel_name=pipeline_names.get(pipeline_id, f"Pipeline {pipeline_id}"),
-                open_deals_in_last_two_stages_count=total,
+                open_deals_in_late_stages_count=total,
                 deals_without_probability_percentage=without_probability_percentage,
                 deals_without_expected_close_date_percentage=without_expected_close_date_percentage,
                 deals_with_past_expected_close_date_percentage=with_past_expected_close_date_percentage,
@@ -271,20 +290,24 @@ def compute_non_conforming_late_stage_deals(
     open_deals: list[Deal],
     stages: list[Stage],
     pipelines: list[Pipeline],
+    late_stages_count: int = 2,
     today: date | None = None,
 ) -> list[NonConformingDeal]:
     """List late-stage open deals that fail probability/date checks, grouped by funnel."""
     reference_date = today or date.today()
-    last_two_stage_ids_by_pipeline = get_last_two_stage_ids_by_pipeline(stages=stages)
+    last_stage_ids_by_pipeline = get_last_stage_ids_by_pipeline(
+        stages=stages,
+        late_stages_count=late_stages_count,
+    )
     pipeline_names = {pipeline.id: pipeline.name for pipeline in pipelines}
     non_conforming: list[NonConformingDeal] = []
 
     for deal in open_deals:
         if deal.pipeline_id is None or deal.stage_id is None:
             continue
-        if deal.pipeline_id not in last_two_stage_ids_by_pipeline:
+        if deal.pipeline_id not in last_stage_ids_by_pipeline:
             continue
-        if deal.stage_id not in last_two_stage_ids_by_pipeline[deal.pipeline_id]:
+        if deal.stage_id not in last_stage_ids_by_pipeline[deal.pipeline_id]:
             continue
 
         issues: list[str] = []
@@ -314,7 +337,11 @@ def compute_non_conforming_late_stage_deals(
     return sorted(non_conforming, key=lambda deal: (deal.funnel_name, deal.deal_id))
 
 
-def compute_deals_check_result(client: Any, token: str) -> DealsCheckResult:
+def compute_deals_check_result(
+    client: Any,
+    token: str,
+    late_stages_count: int = 2,
+) -> DealsCheckResult:
     """Compute deal quality metrics for open deals."""
     open_deals = fetch_open_deals(client=client, token=token)
     stages = fetch_stages(client=client, token=token)
@@ -332,12 +359,14 @@ def compute_deals_check_result(client: Any, token: str) -> DealsCheckResult:
         open_deals=open_deals,
         stages=stages,
         pipelines=pipelines,
+        late_stages_count=late_stages_count,
         activities_count_by_deal=activities_count_by_deal,
     )
     non_conforming_late_stage_deals = compute_non_conforming_late_stage_deals(
         open_deals=open_deals,
         stages=stages,
         pipelines=pipelines,
+        late_stages_count=late_stages_count,
     )
 
     return DealsCheckResult(

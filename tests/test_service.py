@@ -97,7 +97,7 @@ def test_compute_deals_check_result_counts_deals_without_activities() -> None:
     assert len(result.funnel_late_stage_stats) == 1
     funnel_stats = result.funnel_late_stage_stats[0]
     assert funnel_stats.funnel_name == "Main Funnel"
-    assert funnel_stats.open_deals_in_last_two_stages_count == 2
+    assert funnel_stats.open_deals_in_late_stages_count == 2
     assert funnel_stats.deals_without_probability_percentage == 50.0
     assert funnel_stats.deals_without_expected_close_date_percentage == 50.0
     assert funnel_stats.deals_with_past_expected_close_date_percentage == 50.0
@@ -146,6 +146,38 @@ def test_compute_funnel_late_stage_stats_tracks_no_activity_with_future_date() -
 
     assert len(stats) == 1
     assert stats[0].deals_without_activities_with_future_expected_close_date_percentage == 50.0
+
+
+def test_compute_funnel_late_stage_stats_supports_custom_stages_count() -> None:
+    """It should include the requested number of latest stages in funnel metrics."""
+    stats = compute_funnel_late_stage_stats(
+        open_deals=[
+            Deal(id=20, title="S1", pipeline_id=8, stage_id=81),
+            Deal(id=21, title="S2", pipeline_id=8, stage_id=82),
+            Deal(id=22, title="S3", pipeline_id=8, stage_id=83),
+        ],
+        stages=[
+            Stage(id=81, pipeline_id=8, name="A", order_nr=1),
+            Stage(id=82, pipeline_id=8, name="B", order_nr=2),
+            Stage(id=83, pipeline_id=8, name="C", order_nr=3),
+        ],
+        pipelines=[Pipeline(id=8, name="Pipeline 8")],
+        late_stages_count=3,
+    )
+
+    assert len(stats) == 1
+    assert stats[0].open_deals_in_late_stages_count == 3
+
+
+def test_compute_funnel_late_stage_stats_raises_when_requested_stages_too_many() -> None:
+    """It should raise when requested late stages exceed available stages."""
+    with pytest.raises(ValueError, match="Requested late stages exceeds available stages"):
+        compute_funnel_late_stage_stats(
+            open_deals=[Deal(id=30, title="Only stage", pipeline_id=9, stage_id=91)],
+            stages=[Stage(id=91, pipeline_id=9, name="A", order_nr=1)],
+            pipelines=[Pipeline(id=9, name="Pipeline 9")],
+            late_stages_count=2,
+        )
 
 
 def test_get_api_token_loads_from_dotenv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

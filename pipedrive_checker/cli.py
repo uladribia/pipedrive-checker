@@ -25,9 +25,15 @@ def deals_check(
         "--extended",
         help="List all non-conforming late-stage deals by funnel.",
     ),
+    stages: int = typer.Option(
+        2,
+        "--stages",
+        min=1,
+        help="Number of latest stages to include in funnel metrics.",
+    ),
 ) -> None:
     """Output deal quality tables for open deals and late-stage funnel checks."""
-    logger.info("deals_check started | extended=%s", extended)
+    logger.info("deals_check started | extended=%s | stages=%s", extended, stages)
 
     try:
         token = get_api_token()
@@ -38,7 +44,15 @@ def deals_check(
 
     try:
         with httpx.Client() as client:
-            result = compute_deals_check_result(client=client, token=token)
+            result = compute_deals_check_result(
+                client=client,
+                token=token,
+                late_stages_count=stages,
+            )
+    except ValueError as error:
+        logger.error("Invalid stages configuration: %s", error)
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
     except httpx.HTTPError as error:
         logger.error("HTTP error while computing deals check: %s", error)
         console.print(f"[red]{error}[/red]")
@@ -59,7 +73,7 @@ def deals_check(
 
     funnel_table = Table(title="Late-stage Open Deals by Funnel")
     funnel_table.add_column("Funnel", style="cyan")
-    funnel_table.add_column("Open deals in last 2 stages", justify="right")
+    funnel_table.add_column(f"Open deals in last {stages} stages", justify="right")
     funnel_table.add_column("% without probability", justify="right")
     funnel_table.add_column("% without expected close date", justify="right", no_wrap=True)
     funnel_table.add_column("% with past expected close date", justify="right", no_wrap=True)
@@ -72,7 +86,7 @@ def deals_check(
     for stats in result.funnel_late_stage_stats:
         funnel_table.add_row(
             stats.funnel_name,
-            str(stats.open_deals_in_last_two_stages_count),
+            str(stats.open_deals_in_late_stages_count),
             f"{stats.deals_without_probability_percentage:.2f}%",
             f"{stats.deals_without_expected_close_date_percentage:.2f}%",
             f"{stats.deals_with_past_expected_close_date_percentage:.2f}%",
@@ -102,7 +116,9 @@ def deals_check(
         console.print(extended_table)
 
     logger.info(
-        "deals_check finished | open_deals=%s | without_activities=%s | non_conforming=%s",
+        "deals_check finished | stages=%s | open_deals=%s | without_activities=%s "
+        "| non_conforming=%s",
+        stages,
         result.open_deals_count,
         result.open_deals_without_activities_count,
         len(result.non_conforming_late_stage_deals),

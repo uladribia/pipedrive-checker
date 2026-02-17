@@ -11,7 +11,7 @@ Based on Pipedrive OpenAPI v1 spec (`https://developers.pipedrive.com/docs/api/v
 
 - `GET /deals` with `status=open` to retrieve open deals.
 - `GET /deals/{id}/activities` to list activities linked to each deal.
-- `GET /stages` to determine the last two stages per funnel.
+- `GET /stages` to determine the latest stages per funnel (configurable with `--stages`).
 - `GET /pipelines` to show funnel names in output.
 
 ## Requirements
@@ -52,6 +52,12 @@ Show extended list of non-conforming late-stage deals by funnel:
 pipedrive-checker deals_check --extended
 ```
 
+Use a custom number of latest stages for the funnel checks:
+
+```bash
+pipedrive-checker deals_check --stages 3
+```
+
 Alternative (without global install):
 
 ```bash
@@ -65,14 +71,16 @@ The CLI prints two Rich tables:
    - Open deals with no activities
    - % of open deals with no activities
 
-2. Funnel late-stage quality metrics (for open deals in the last two stages of each funnel):
-   - Number of open deals in the last two stages
+2. Funnel late-stage quality metrics (for open deals in the latest N stages of each funnel, where N is set with `--stages`, default `2`):
+   - Number of open deals in the selected late stages
    - % without probability
    - % without expected close date
    - % with past expected close date
    - % without activities with expected close date set in the future
 
 With `--extended`, the CLI also prints all non-conforming late-stage deals by funnel, including deal owner and issue details.
+
+If `--stages` is greater than the number of stages in any funnel, the command exits with an error.
 
 ## Logging
 
