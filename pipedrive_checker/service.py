@@ -417,8 +417,21 @@ def compute_deals_check_result(
             deal_ids=[deal.id for deal in open_deals],
         )
     )
-    deals_without_activities_count = sum(
-        1 for count in activities_count_by_deal.values() if count == 0
+
+    last_stage_ids_by_pipeline = get_last_stage_ids_by_pipeline(
+        stages=stages,
+        late_stages_count=late_stages_count,
+    )
+    late_stage_deals = [
+        deal
+        for deal in open_deals
+        if deal.pipeline_id is not None
+        and deal.stage_id is not None
+        and deal.pipeline_id in last_stage_ids_by_pipeline
+        and deal.stage_id in last_stage_ids_by_pipeline[deal.pipeline_id]
+    ]
+    late_stage_deals_without_activities_count = sum(
+        1 for deal in late_stage_deals if activities_count_by_deal.get(deal.id, 0) == 0
     )
 
     funnel_late_stage_stats = compute_funnel_late_stage_stats(
@@ -437,7 +450,8 @@ def compute_deals_check_result(
 
     return DealsCheckResult(
         open_deals_count=len(open_deals),
-        open_deals_without_activities_count=deals_without_activities_count,
+        late_stage_deals_count=len(late_stage_deals),
+        late_stage_deals_without_activities_count=late_stage_deals_without_activities_count,
         funnel_late_stage_stats=funnel_late_stage_stats,
         non_conforming_late_stage_deals=non_conforming_late_stage_deals,
     )

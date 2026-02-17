@@ -106,8 +106,10 @@ def test_compute_deals_check_result_counts_deals_without_activities(
 
     assert isinstance(result, DealsCheckResult)
     assert result.open_deals_count == 2
-    assert result.open_deals_without_activities_count == 1
-    assert result.open_deals_without_activities_percentage == 50.0
+    # both deals are in the last 2 stages (stages B and C), deal 1 has no activities
+    assert result.late_stage_deals_count == 2
+    assert result.late_stage_deals_without_activities_count == 1
+    assert result.late_stage_deals_without_activities_percentage == 50.0
 
     assert len(result.funnel_late_stage_stats) == 1
     funnel_stats = result.funnel_late_stage_stats[0]

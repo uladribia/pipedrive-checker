@@ -99,13 +99,14 @@ class DealsCheckResult(BaseModel):
     """Aggregated result of open deals with and without activities."""
 
     open_deals_count: int
-    open_deals_without_activities_count: int
+    late_stage_deals_count: int
+    late_stage_deals_without_activities_count: int
     funnel_late_stage_stats: list[FunnelLateStageStats]
     non_conforming_late_stage_deals: list[NonConformingDeal]
 
     @property
-    def open_deals_without_activities_percentage(self) -> float:
-        """Compute percentage of open deals with no activities."""
-        if self.open_deals_count == 0:
+    def late_stage_deals_without_activities_percentage(self) -> float:
+        """Compute percentage of late-stage open deals with no activities."""
+        if self.late_stage_deals_count == 0:
             return 0.0
-        return (self.open_deals_without_activities_count / self.open_deals_count) * 100
+        return (self.late_stage_deals_without_activities_count / self.late_stage_deals_count) * 100

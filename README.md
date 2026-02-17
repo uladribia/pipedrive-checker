@@ -67,12 +67,13 @@ uv run pipedrive-checker deals_check
 
 The CLI prints two Rich tables:
 
-1. Global open-deal activity metric:
-   - Open deals
-   - Open deals with no activities
-   - % of open deals with no activities
+1. Late-stage deals summary (scoped to the same N stages selected with `--stages`):
+   - Open deals (total)
+   - Open deals in last N stages
+   - Open deals in last N stages with no activities
+   - % of late-stage deals with no activities
 
-2. Funnel late-stage quality metrics (for open deals in the latest N stages of each funnel, where N is set with `--stages`, default `2`):
+2. Funnel late-stage quality metrics (per funnel, same N-stage scope):
    - Number of open deals in the selected late stages
    - % without probability
    - % without expected close date

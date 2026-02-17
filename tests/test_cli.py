@@ -36,7 +36,8 @@ def test_deals_check_outputs_table_on_success(monkeypatch) -> None:
         assert late_stages_count == 2
         return DealsCheckResult(
             open_deals_count=10,
-            open_deals_without_activities_count=4,
+            late_stage_deals_count=3,
+            late_stage_deals_without_activities_count=1,
             funnel_late_stage_stats=[
                 FunnelLateStageStats(
                     funnel_name="Main Funnel",
@@ -68,6 +69,7 @@ def test_deals_check_outputs_table_on_success(monkeypatch) -> None:
     assert result.exit_code == 0
     assert "Pipedrive Deals Check" in result.stdout
     assert "Late-stage Open Deals by Funnel" in result.stdout
+    assert "Open deals in last 2 stages" in result.stdout
     assert "% without expected close date" in result.stdout
     assert "% with past expected close date" in result.stdout
     assert "% without activities with future expected close date" in result.stdout
@@ -86,7 +88,8 @@ def test_deals_check_outputs_extended_table(monkeypatch) -> None:
         assert late_stages_count == 2
         return DealsCheckResult(
             open_deals_count=2,
-            open_deals_without_activities_count=1,
+            late_stage_deals_count=1,
+            late_stage_deals_without_activities_count=1,
             funnel_late_stage_stats=[],
             non_conforming_late_stage_deals=[
                 NonConformingDeal(
@@ -155,7 +158,8 @@ def test_deals_check_passes_custom_stages_and_updates_header(monkeypatch) -> Non
         assert late_stages_count == 3
         return DealsCheckResult(
             open_deals_count=1,
-            open_deals_without_activities_count=0,
+            late_stage_deals_count=0,
+            late_stage_deals_without_activities_count=0,
             funnel_late_stage_stats=[],
             non_conforming_late_stage_deals=[],
         )

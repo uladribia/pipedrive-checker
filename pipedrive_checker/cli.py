@@ -61,14 +61,18 @@ def deals_check(
     summary_table = Table(title="Pipedrive Deals Check")
     summary_table.add_column("Metric", style="cyan", no_wrap=True)
     summary_table.add_column("Value", style="magenta")
-    summary_table.add_row("Open deals", str(result.open_deals_count))
+    summary_table.add_row("Open deals (total)", str(result.open_deals_count))
     summary_table.add_row(
-        "Open deals with no activities",
-        str(result.open_deals_without_activities_count),
+        f"Open deals in last {stages} stages",
+        str(result.late_stage_deals_count),
     )
     summary_table.add_row(
-        "% of open deals with no activities",
-        f"{result.open_deals_without_activities_percentage:.2f}%",
+        f"Open deals in last {stages} stages with no activities",
+        str(result.late_stage_deals_without_activities_count),
+    )
+    summary_table.add_row(
+        "% of late-stage deals with no activities",
+        f"{result.late_stage_deals_without_activities_percentage:.2f}%",
     )
 
     funnel_table = Table(title="Late-stage Open Deals by Funnel")
@@ -116,11 +120,12 @@ def deals_check(
         console.print(extended_table)
 
     logger.info(
-        "deals_check finished | stages=%s | open_deals=%s | without_activities=%s "
-        "| non_conforming=%s",
+        "deals_check finished | stages=%s | open_deals=%s | late_stage=%s "
+        "| late_stage_without_activities=%s | non_conforming=%s",
         stages,
         result.open_deals_count,
-        result.open_deals_without_activities_count,
+        result.late_stage_deals_count,
+        result.late_stage_deals_without_activities_count,
         len(result.non_conforming_late_stage_deals),
     )
 
