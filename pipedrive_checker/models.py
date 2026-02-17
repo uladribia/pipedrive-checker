@@ -3,10 +3,14 @@
 from pydantic import BaseModel, ConfigDict
 
 
-class Deal(BaseModel):
-    """Represents a Pipedrive deal with fields needed by this app."""
+class _PipedriveBase(BaseModel):
+    """Base model for Pipedrive API responses; silently ignores unknown fields."""
 
     model_config = ConfigDict(extra="ignore")
+
+
+class Deal(_PipedriveBase):
+    """Represents a Pipedrive deal with fields needed by this app."""
 
     id: int
     title: str
@@ -21,28 +25,22 @@ class Deal(BaseModel):
     next_activity_date: str | None = None
 
 
-class DealsResponse(BaseModel):
+class DealsResponse(_PipedriveBase):
     """Represents the Pipedrive deals list response payload."""
-
-    model_config = ConfigDict(extra="ignore")
 
     success: bool
     data: list[Deal] | None = None
 
 
-class ActivitiesResponse(BaseModel):
+class ActivitiesResponse(_PipedriveBase):
     """Represents the Pipedrive activities response payload for a deal."""
-
-    model_config = ConfigDict(extra="ignore")
 
     success: bool
     data: list[dict] | None = None
 
 
-class Stage(BaseModel):
+class Stage(_PipedriveBase):
     """Represents a Pipedrive stage."""
-
-    model_config = ConfigDict(extra="ignore")
 
     id: int
     pipeline_id: int
@@ -50,28 +48,22 @@ class Stage(BaseModel):
     order_nr: int
 
 
-class StagesResponse(BaseModel):
+class StagesResponse(_PipedriveBase):
     """Represents the Pipedrive stages list response payload."""
-
-    model_config = ConfigDict(extra="ignore")
 
     success: bool
     data: list[Stage] | None = None
 
 
-class Pipeline(BaseModel):
+class Pipeline(_PipedriveBase):
     """Represents a Pipedrive pipeline (funnel)."""
-
-    model_config = ConfigDict(extra="ignore")
 
     id: int
     name: str
 
 
-class PipelinesResponse(BaseModel):
+class PipelinesResponse(_PipedriveBase):
     """Represents the Pipedrive pipelines list response payload."""
-
-    model_config = ConfigDict(extra="ignore")
 
     success: bool
     data: list[Pipeline] | None = None

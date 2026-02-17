@@ -1,6 +1,7 @@
 """Typer CLI entrypoint for Pipedrive deals checks."""
 
 from importlib.metadata import version as package_version
+from typing import NoReturn
 
 import httpx
 import typer
@@ -20,6 +21,13 @@ def _version_callback(value: bool) -> None:
     if value:
         console.print(package_version("pipedrive-checker"))
         raise typer.Exit()
+
+
+def _fail(log_msg: str, error: Exception) -> NoReturn:
+    """Log, print and exit with code 1."""
+    logger.error(log_msg, error)
+    console.print(f"[red]{error}[/red]")
+    raise typer.Exit(code=1)
 
 
 def _build_summary_table(result: DealsCheckResult, stages: int) -> Table:
@@ -125,9 +133,7 @@ def deals_check(
     try:
         token = get_api_token()
     except ValueError as error:
-        logger.error("Missing token: %s", error)
-        console.print(f"[red]{error}[/red]")
-        raise typer.Exit(code=1) from error
+        _fail("Missing token: %s", error)
 
     try:
         with httpx.Client() as client:
@@ -137,13 +143,9 @@ def deals_check(
                 late_stages_count=stages,
             )
     except ValueError as error:
-        logger.error("Invalid stages configuration: %s", error)
-        console.print(f"[red]{error}[/red]")
-        raise typer.Exit(code=1) from error
+        _fail("Invalid stages configuration: %s", error)
     except httpx.HTTPError as error:
-        logger.error("HTTP error while computing deals check: %s", error)
-        console.print(f"[red]{error}[/red]")
-        raise typer.Exit(code=1) from error
+        _fail("HTTP error while computing deals check: %s", error)
 
     console.print(_build_summary_table(result, stages))
     console.print(_build_funnel_table(result, stages))
