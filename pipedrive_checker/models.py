@@ -89,6 +89,7 @@ class NonConformingDeal(BaseModel):
     """Represents a late-stage open deal that does not pass quality checks."""
 
     funnel_name: str
+    stage_name: str
     deal_id: int
     deal_title: str
     deal_owner: str

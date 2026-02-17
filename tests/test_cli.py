@@ -51,6 +51,7 @@ def test_deals_check_outputs_table_on_success(monkeypatch) -> None:
             non_conforming_late_stage_deals=[
                 NonConformingDeal(
                     funnel_name="Main Funnel",
+                    stage_name="Stage B",
                     deal_id=1,
                     deal_title="Deal 1",
                     deal_owner="Alice",
@@ -94,6 +95,7 @@ def test_deals_check_outputs_extended_table(monkeypatch) -> None:
             non_conforming_late_stage_deals=[
                 NonConformingDeal(
                     funnel_name="Main Funnel",
+                    stage_name="Stage C",
                     deal_id=123,
                     deal_title="Deal X",
                     deal_owner="Bob",

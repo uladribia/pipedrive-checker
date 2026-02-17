@@ -103,17 +103,19 @@ def deals_check(
     if extended:
         extended_table = Table(title="Non-conforming Late-stage Deals (Extended)")
         extended_table.add_column("Funnel", style="cyan")
+        extended_table.add_column("Stage", style="cyan")
+        extended_table.add_column("Owner")
         extended_table.add_column("Deal ID", justify="right")
         extended_table.add_column("Deal title")
-        extended_table.add_column("Owner")
         extended_table.add_column("Issues")
 
         for deal in result.non_conforming_late_stage_deals:
             extended_table.add_row(
                 deal.funnel_name,
+                deal.stage_name,
+                deal.deal_owner,
                 str(deal.deal_id),
                 deal.deal_title,
-                deal.deal_owner,
                 "; ".join(deal.issues),
             )
 

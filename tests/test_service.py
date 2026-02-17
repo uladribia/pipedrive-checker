@@ -121,15 +121,50 @@ def test_compute_deals_check_result_counts_deals_without_activities(
     assert funnel_stats.deals_without_activities_with_future_expected_close_date_percentage == 0.0
 
     assert len(result.non_conforming_late_stage_deals) == 2
-    assert result.non_conforming_late_stage_deals[0].deal_owner == "Alice"
-    assert result.non_conforming_late_stage_deals[0].issues == [
-        "Missing probability",
-        "Missing expected close date",
-    ]
-    assert result.non_conforming_late_stage_deals[1].deal_owner == "Bob"
-    assert result.non_conforming_late_stage_deals[1].issues == [
-        "Expected close date is in the past"
-    ]
+    # sorted by funnel, then stage order (B before C), then owner
+    alice = result.non_conforming_late_stage_deals[0]
+    assert alice.deal_owner == "Alice"
+    assert alice.stage_name == "Stage B"
+    assert alice.issues == ["Missing probability", "Missing expected close date"]
+    bob = result.non_conforming_late_stage_deals[1]
+    assert bob.deal_owner == "Bob"
+    assert bob.stage_name == "Stage C"
+    assert bob.issues == ["Expected close date is in the past"]
+
+
+def test_compute_non_conforming_late_stage_deals_sorted_by_funnel_stage_owner() -> None:
+    """Non-conforming deals should be sorted by funnel name, stage order, then owner."""
+    from pipedrive_checker.service import compute_non_conforming_late_stage_deals
+
+    result = compute_non_conforming_late_stage_deals(
+        open_deals=[
+            Deal(
+                id=1, title="D1", pipeline_id=10, stage_id=102, probability=None, owner_name="Zara"
+            ),
+            Deal(
+                id=2, title="D2", pipeline_id=10, stage_id=101, probability=None, owner_name="Bob"
+            ),
+            Deal(
+                id=3, title="D3", pipeline_id=10, stage_id=101, probability=None, owner_name="Alice"
+            ),
+        ],
+        stages=[
+            Stage(id=100, pipeline_id=10, name="Stage A", order_nr=1),
+            Stage(id=101, pipeline_id=10, name="Stage B", order_nr=2),
+            Stage(id=102, pipeline_id=10, name="Stage C", order_nr=3),
+        ],
+        pipelines=[Pipeline(id=10, name="Main Funnel")],
+        late_stages_count=2,
+    )
+
+    assert len(result) == 3
+    # Stage B (order 2) comes before Stage C (order 3), then by owner within stage
+    assert result[0].stage_name == "Stage B"
+    assert result[0].deal_owner == "Alice"
+    assert result[1].stage_name == "Stage B"
+    assert result[1].deal_owner == "Bob"
+    assert result[2].stage_name == "Stage C"
+    assert result[2].deal_owner == "Zara"
 
 
 def test_compute_funnel_late_stage_stats_tracks_no_activity_with_future_date() -> None:

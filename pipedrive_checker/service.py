@@ -305,7 +305,9 @@ def compute_non_conforming_late_stage_deals(
         late_stages_count=late_stages_count,
     )
     pipeline_names = {pipeline.id: pipeline.name for pipeline in pipelines}
-    non_conforming: list[NonConformingDeal] = []
+    stage_by_id = {stage.id: stage for stage in stages}
+
+    non_conforming_with_sort_key: list[tuple[tuple[str, int, str], NonConformingDeal]] = []
 
     for deal in open_deals:
         if deal.pipeline_id is None or deal.stage_id is None:
@@ -326,20 +328,24 @@ def compute_non_conforming_late_stage_deals(
             issues.append("Expected close date is in the past")
 
         if issues:
-            non_conforming.append(
-                NonConformingDeal(
-                    funnel_name=pipeline_names.get(
-                        deal.pipeline_id,
-                        f"Pipeline {deal.pipeline_id}",
+            stage = stage_by_id.get(deal.stage_id)
+            funnel_name = pipeline_names.get(deal.pipeline_id, f"Pipeline {deal.pipeline_id}")
+            owner = get_deal_owner_name(deal)
+            non_conforming_with_sort_key.append(
+                (
+                    (funnel_name, stage.order_nr if stage else 0, owner),
+                    NonConformingDeal(
+                        funnel_name=funnel_name,
+                        stage_name=stage.name if stage else "",
+                        deal_id=deal.id,
+                        deal_title=deal.title,
+                        deal_owner=owner,
+                        issues=issues,
                     ),
-                    deal_id=deal.id,
-                    deal_title=deal.title,
-                    deal_owner=get_deal_owner_name(deal),
-                    issues=issues,
                 )
             )
 
-    return sorted(non_conforming, key=lambda deal: (deal.funnel_name, deal.deal_id))
+    return [nc for _, nc in sorted(non_conforming_with_sort_key, key=lambda x: x[0])]
 
 
 async def _fetch_one_activities_count_async(
