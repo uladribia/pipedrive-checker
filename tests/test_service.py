@@ -45,6 +45,9 @@ class FakeClient:
                             "probability": None,
                             "expected_close_date": None,
                             "owner_name": "Alice",
+                            "activities_count": 0,
+                            "last_activity_date": None,
+                            "next_activity_date": None,
                         },
                         {
                             "id": 2,
@@ -54,6 +57,9 @@ class FakeClient:
                             "probability": 80,
                             "expected_close_date": "2020-03-01",
                             "owner_name": "Bob",
+                            "activities_count": 1,
+                            "last_activity_date": "2020-01-01",
+                            "next_activity_date": None,
                         },
                     ],
                 }
@@ -78,30 +84,11 @@ class FakeClient:
                     ],
                 }
             )
-        if url.endswith("/deals/1/activities"):
-            return FakeResponse({"success": True, "data": []})
-        if url.endswith("/deals/2/activities"):
-            return FakeResponse({"success": True, "data": [{"id": 101}]})
         raise AssertionError(f"Unexpected URL: {url}")
 
 
-def test_compute_deals_check_result_counts_deals_without_activities(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_compute_deals_check_result_counts_deals_without_activities() -> None:
     """It should compute activity and funnel late-stage metrics correctly."""
-
-    async def fake_fetch_all_activities_counts_async(
-        token: str,
-        deal_ids: list[int],
-        **kwargs: object,
-    ) -> dict[int, int]:
-        return {1: 0, 2: 1}
-
-    monkeypatch.setattr(
-        "pipedrive_checker.service.fetch_all_activities_counts_async",
-        fake_fetch_all_activities_counts_async,
-    )
-
     result = compute_deals_check_result(client=FakeClient(), token="token")
 
     assert isinstance(result, DealsCheckResult)

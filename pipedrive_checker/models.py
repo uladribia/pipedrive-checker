@@ -16,6 +16,9 @@ class Deal(BaseModel):
     expected_close_date: str | None = None
     owner_name: str | None = None
     user_id: dict[str, object] | None = None
+    activities_count: int | None = None
+    last_activity_date: str | None = None
+    next_activity_date: str | None = None
 
 
 class DealsResponse(BaseModel):

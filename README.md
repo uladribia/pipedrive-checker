@@ -9,8 +9,7 @@ See `CHANGELOG.md` for release notes.
 
 Based on Pipedrive OpenAPI v1 spec (`https://developers.pipedrive.com/docs/api/v1/openapi.yaml`):
 
-- `GET /deals` with `status=open` to retrieve open deals.
-- `GET /deals/{id}/activities` to list activities linked to each deal.
+- `GET /deals` with `status=open` to retrieve open deals (includes `activities_count`, `last_activity_date`, `next_activity_date` per deal).
 - `GET /stages` to determine the latest stages per funnel (configurable with `--stages`).
 - `GET /pipelines` to show funnel names in output.
 
