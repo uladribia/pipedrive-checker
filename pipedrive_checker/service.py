@@ -289,7 +289,7 @@ def compute_non_conforming_late_stage_deals(
     pipeline_names = {pipeline.id: pipeline.name for pipeline in pipelines}
     stage_by_id = {stage.id: stage for stage in stages}
 
-    non_conforming_with_sort_key: list[tuple[tuple[str, int, str], NonConformingDeal]] = []
+    non_conforming_with_sort_key: list[tuple[tuple[str, int, str, float], NonConformingDeal]] = []
 
     for deal in open_deals:
         if deal.pipeline_id is None or deal.stage_id is None:
@@ -313,9 +313,10 @@ def compute_non_conforming_late_stage_deals(
             stage = stage_by_id.get(deal.stage_id)
             funnel_name = pipeline_names.get(deal.pipeline_id, f"Pipeline {deal.pipeline_id}")
             owner = get_deal_owner_name(deal)
+            prob_sort = float(-deal.probability) if deal.probability is not None else float("inf")
             non_conforming_with_sort_key.append(
                 (
-                    (funnel_name, stage.order_nr if stage else 0, owner),
+                    (funnel_name, stage.order_nr if stage else 0, owner, prob_sort),
                     NonConformingDeal(
                         funnel_name=funnel_name,
                         stage_name=stage.name if stage else "",

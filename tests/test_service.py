@@ -156,6 +156,54 @@ def test_compute_non_conforming_late_stage_deals_sorted_by_funnel_stage_owner() 
     assert result[2].deal_owner == "Zara"
 
 
+def test_compute_non_conforming_late_stage_deals_sorted_by_probability_desc() -> None:
+    """Deals with same funnel/stage/owner are sorted by probability descending, None last."""
+    from pipedrive_checker.service import compute_non_conforming_late_stage_deals
+
+    result = compute_non_conforming_late_stage_deals(
+        open_deals=[
+            Deal(
+                id=1,
+                title="D1",
+                pipeline_id=10,
+                stage_id=101,
+                probability=20,
+                owner_name="Alice",
+                expected_close_date="2020-01-01",
+            ),
+            Deal(
+                id=2,
+                title="D2",
+                pipeline_id=10,
+                stage_id=101,
+                probability=80,
+                owner_name="Alice",
+                expected_close_date="2020-01-01",
+            ),
+            Deal(
+                id=3,
+                title="D3",
+                pipeline_id=10,
+                stage_id=101,
+                probability=None,
+                owner_name="Alice",
+                expected_close_date="2020-01-01",
+            ),
+        ],
+        stages=[
+            Stage(id=100, pipeline_id=10, name="Stage A", order_nr=1),
+            Stage(id=101, pipeline_id=10, name="Stage B", order_nr=2),
+        ],
+        pipelines=[Pipeline(id=10, name="Main Funnel")],
+        late_stages_count=1,
+    )
+
+    assert len(result) == 3
+    assert result[0].probability == 80
+    assert result[1].probability == 20
+    assert result[2].probability is None
+
+
 def test_compute_funnel_late_stage_stats_tracks_no_activity_with_future_date() -> None:
     """It should compute no-activity late-stage deals with future close date percentage."""
     stats = compute_funnel_late_stage_stats(
