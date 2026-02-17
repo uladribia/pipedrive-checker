@@ -2,7 +2,7 @@
 
 CLI tool to check open-deal hygiene metrics in Pipedrive.
 
-Current release target: **v0.1.0a1 (first alpha)**.
+Current release: **v0.2.0a1**.
 See `CHANGELOG.md` for release notes.
 
 ## OpenAPI endpoints used
@@ -99,7 +99,7 @@ uv build
 Install locally from the built wheel (example):
 
 ```bash
-uv tool install --force dist/pipedrive_checker-0.1.0a1-py3-none-any.whl
+uv tool install --force dist/pipedrive_checker-0.2.0a1-py3-none-any.whl
 ```
 
 ## Validation

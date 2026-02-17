@@ -2,18 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.2.0a1] - 2026-02-17
 
 ### Added
 - New late-stage funnel metric: `% without activities with expected close date set in the future`.
-- New CLI option `--stages` for `deals_check` to configure how many latest stages are included in late-stage metrics.
+- New CLI option `--stages` to configure how many latest stages are included in late-stage metrics (default: `2`). Raises an error if requested stages exceed available stages in any pipeline.
+- New CLI flag `--version` to print the installed version and exit.
+- `last_activity_date` and `next_activity_date` captured from the deal object (available for future checks).
 
 ### Changed
-- Late-stage computations now support configurable stage depth (default remains `2`).
-- `deals_check` now exits with a clear error when `--stages` exceeds available stages in any pipeline.
-- Table 1 ("Pipedrive Deals Check") is now scoped to the same late-stage population as Table 2: shows late-stage deal count and late-stage no-activity stats instead of global open-deal counts.
-- Activities fetching eliminated: `activities_count`, `last_activity_date`, and `next_activity_date` are now read directly from the deal object returned by `GET /deals`, removing all per-deal activity API calls (~18s → <1s).
-- `scripts/install.sh` now installs in editable mode (`--editable`) so the `pipedrive-checker` command always reflects the current source without a reinstall.
+- Summary table ("Pipedrive Deals Check") is now scoped to the same late-stage population as the funnel table — stats update when `--stages` changes.
+- Extended table (`--extended`) now sorted by funnel → stage order → owner. Stage name shown as a column.
+- Activities data is now read directly from the deal object (`activities_count` field on `GET /deals`), eliminating all per-deal API calls. ~50× speedup (~1s vs ~54s).
+- `scripts/install.sh` uses `uv tool update-shell` for reliable PATH setup across all shells, and installs in editable mode so changes are reflected without reinstalling.
+
+### Fixed
+- Summary table was showing global open-deal stats regardless of `--stages`, inconsistent with the funnel table scope.
+
+### Breaking
+- `DealsCheckResult.open_deals_without_activities_count` removed; replaced by `late_stage_deals_count` and `late_stage_deals_without_activities_count`.
+- `FunnelLateStageStats.open_deals_in_last_two_stages_count` renamed to `open_deals_in_late_stages_count`.
+- `NonConformingDeal` now requires `stage_name`.
 
 ## [0.1.0a1] - 2026-02-15
 
