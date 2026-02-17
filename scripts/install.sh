@@ -32,8 +32,8 @@ append_path_to_shell_rc() {
 printf "[install] Syncing project dependencies with uv...\n"
 uv sync
 
-printf "[install] Installing pipedrive-checker as a global uv tool...\n"
-uv tool install --force .
+printf "[install] Installing pipedrive-checker as a global uv tool (editable)...\n"
+uv tool install --force --editable .
 
 printf "[install] Done. You can now run: pipedrive-checker --help\n"
 

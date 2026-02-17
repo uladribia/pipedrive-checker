@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
 from typing import Any, Final
+
+import httpx
 
 from pipedrive_checker.models import (
     ActivitiesResponse,
@@ -23,6 +26,8 @@ from pipedrive_checker.models import (
 
 PIPEDRIVE_BASE_URL: Final[str] = "https://api.pipedrive.com/v1"
 PIPEDRIVE_TOKEN_ENV_VAR: Final[str] = "PIPEDRIVE_API_TOKEN"
+ACTIVITIES_CONCURRENCY: Final[int] = 5
+ACTIVITIES_MAX_RETRIES: Final[int] = 3
 
 
 def load_token_from_dotenv(dotenv_path: Path) -> str | None:
@@ -337,6 +342,66 @@ def compute_non_conforming_late_stage_deals(
     return sorted(non_conforming, key=lambda deal: (deal.funnel_name, deal.deal_id))
 
 
+async def _fetch_one_activities_count_async(
+    client: httpx.AsyncClient,
+    token: str,
+    deal_id: int,
+    sem: asyncio.Semaphore,
+    max_retries: int,
+) -> tuple[int, int]:
+    """Fetch activity count for one deal with bounded concurrency and 429 backoff."""
+    delay = 1.0
+    response: httpx.Response | None = None
+
+    for _ in range(max_retries + 1):
+        async with sem:
+            response = await client.get(
+                f"{PIPEDRIVE_BASE_URL}/deals/{deal_id}/activities",
+                params={"api_token": token, "start": 0, "limit": 500},
+                timeout=30.0,
+            )
+
+        if response.status_code != 429:
+            response.raise_for_status()
+            payload = ActivitiesResponse.model_validate(response.json())
+            return deal_id, len(payload.data or [])
+
+        retry_after = float(response.headers.get("Retry-After", delay))
+        await asyncio.sleep(retry_after)
+        delay *= 2
+
+    assert response is not None
+    raise httpx.HTTPStatusError(
+        f"429 Too Many Requests after {max_retries + 1} attempts for deal {deal_id}",
+        request=response.request,
+        response=response,
+    )
+
+
+async def fetch_all_activities_counts_async(
+    token: str,
+    deal_ids: list[int],
+    concurrency: int = ACTIVITIES_CONCURRENCY,
+    max_retries: int = ACTIVITIES_MAX_RETRIES,
+) -> dict[int, int]:
+    """Fetch activity counts for all deals concurrently with bounded concurrency and 429 backoff."""
+    sem = asyncio.Semaphore(concurrency)
+    async with httpx.AsyncClient() as client:
+        results = await asyncio.gather(
+            *(
+                _fetch_one_activities_count_async(
+                    client=client,
+                    token=token,
+                    deal_id=deal_id,
+                    sem=sem,
+                    max_retries=max_retries,
+                )
+                for deal_id in deal_ids
+            )
+        )
+    return dict(results)
+
+
 def compute_deals_check_result(
     client: Any,
     token: str,
@@ -346,14 +411,15 @@ def compute_deals_check_result(
     open_deals = fetch_open_deals(client=client, token=token)
     stages = fetch_stages(client=client, token=token)
     pipelines = fetch_pipelines(client=client, token=token)
-    deals_without_activities_count = 0
-    activities_count_by_deal: dict[int, int] = {}
-
-    for deal in open_deals:
-        activities_count = fetch_deal_activities_count(client=client, token=token, deal_id=deal.id)
-        activities_count_by_deal[deal.id] = activities_count
-        if activities_count == 0:
-            deals_without_activities_count += 1
+    activities_count_by_deal: dict[int, int] = asyncio.run(
+        fetch_all_activities_counts_async(
+            token=token,
+            deal_ids=[deal.id for deal in open_deals],
+        )
+    )
+    deals_without_activities_count = sum(
+        1 for count in activities_count_by_deal.values() if count == 0
+    )
 
     funnel_late_stage_stats = compute_funnel_late_stage_stats(
         open_deals=open_deals,

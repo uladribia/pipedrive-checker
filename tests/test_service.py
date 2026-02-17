@@ -85,8 +85,23 @@ class FakeClient:
         raise AssertionError(f"Unexpected URL: {url}")
 
 
-def test_compute_deals_check_result_counts_deals_without_activities() -> None:
+def test_compute_deals_check_result_counts_deals_without_activities(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """It should compute activity and funnel late-stage metrics correctly."""
+
+    async def fake_fetch_all_activities_counts_async(
+        token: str,
+        deal_ids: list[int],
+        **kwargs: object,
+    ) -> dict[int, int]:
+        return {1: 0, 2: 1}
+
+    monkeypatch.setattr(
+        "pipedrive_checker.service.fetch_all_activities_counts_async",
+        fake_fetch_all_activities_counts_async,
+    )
+
     result = compute_deals_check_result(client=FakeClient(), token="token")
 
     assert isinstance(result, DealsCheckResult)

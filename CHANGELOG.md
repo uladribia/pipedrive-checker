@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - Late-stage computations now support configurable stage depth (default remains `2`).
 - `deals_check` now exits with a clear error when `--stages` exceeds available stages in any pipeline.
+- Activities fetching is now concurrent (`asyncio.gather` with bounded concurrency of 5 and 429 backoff) instead of sequential — ~3x faster in practice.
+- `scripts/install.sh` now installs in editable mode (`--editable`) so the `pipedrive-checker` command always reflects the current source without a reinstall.
 
 ## [0.1.0a1] - 2026-02-15
 

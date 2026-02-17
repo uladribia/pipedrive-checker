@@ -28,6 +28,7 @@ bash scripts/install.sh
 ```
 
 This makes `pipedrive-checker` callable from your terminal.
+The tool is installed in **editable mode**, so any source change is immediately reflected without reinstalling.
 If `~/.local/bin` is missing from `PATH`, the installer will prompt to update your shell config automatically.
 
 ## Usage
