@@ -161,6 +161,19 @@ def classify_expected_close_date(expected_close_date: str | None, today: date) -
     return "ok"
 
 
+def has_expected_close_date_in_future(expected_close_date: str | None, today: date) -> bool:
+    """Return whether expected close date is set and strictly in the future."""
+    if expected_close_date is None:
+        return False
+
+    try:
+        parsed_expected_close_date = date.fromisoformat(expected_close_date)
+    except ValueError:
+        return False
+
+    return parsed_expected_close_date > today
+
+
 def get_last_two_stage_ids_by_pipeline(stages: list[Stage]) -> dict[int, set[int]]:
     """Return stage IDs for the last two stages of each pipeline."""
     stages_by_pipeline: dict[int, list[Stage]] = defaultdict(list)
@@ -179,10 +192,12 @@ def compute_funnel_late_stage_stats(
     open_deals: list[Deal],
     stages: list[Stage],
     pipelines: list[Pipeline],
+    activities_count_by_deal: dict[int, int] | None = None,
     today: date | None = None,
 ) -> list[FunnelLateStageStats]:
     """Compute funnel metrics for open deals in last two stages by pipeline."""
     reference_date = today or date.today()
+    activities_by_deal = activities_count_by_deal or {}
     last_two_stage_ids_by_pipeline = get_last_two_stage_ids_by_pipeline(stages=stages)
     pipeline_names = {pipeline.id: pipeline.name for pipeline in pipelines}
     stats: list[FunnelLateStageStats] = []
@@ -199,10 +214,12 @@ def compute_funnel_late_stage_stats(
             without_probability_percentage = 0.0
             without_expected_close_date_percentage = 0.0
             with_past_expected_close_date_percentage = 0.0
+            without_activities_with_future_expected_close_date_percentage = 0.0
         else:
             missing_probability_count = 0
             missing_expected_close_date_count = 0
             past_expected_close_date_count = 0
+            without_activities_with_future_expected_close_date_count = 0
 
             for deal in deals_in_late_stages:
                 if deal.probability is None:
@@ -217,12 +234,21 @@ def compute_funnel_late_stage_stats(
                 elif close_date_status == "past":
                     past_expected_close_date_count += 1
 
+                if activities_by_deal.get(deal.id, 0) == 0 and has_expected_close_date_in_future(
+                    deal.expected_close_date,
+                    reference_date,
+                ):
+                    without_activities_with_future_expected_close_date_count += 1
+
             without_probability_percentage = (missing_probability_count / total) * 100
             without_expected_close_date_percentage = (
                 missing_expected_close_date_count / total
             ) * 100
             with_past_expected_close_date_percentage = (
                 past_expected_close_date_count / total
+            ) * 100
+            without_activities_with_future_expected_close_date_percentage = (
+                without_activities_with_future_expected_close_date_count / total
             ) * 100
 
         stats.append(
@@ -232,6 +258,9 @@ def compute_funnel_late_stage_stats(
                 deals_without_probability_percentage=without_probability_percentage,
                 deals_without_expected_close_date_percentage=without_expected_close_date_percentage,
                 deals_with_past_expected_close_date_percentage=with_past_expected_close_date_percentage,
+                deals_without_activities_with_future_expected_close_date_percentage=(
+                    without_activities_with_future_expected_close_date_percentage
+                ),
             )
         )
 
@@ -291,9 +320,11 @@ def compute_deals_check_result(client: Any, token: str) -> DealsCheckResult:
     stages = fetch_stages(client=client, token=token)
     pipelines = fetch_pipelines(client=client, token=token)
     deals_without_activities_count = 0
+    activities_count_by_deal: dict[int, int] = {}
 
     for deal in open_deals:
         activities_count = fetch_deal_activities_count(client=client, token=token, deal_id=deal.id)
+        activities_count_by_deal[deal.id] = activities_count
         if activities_count == 0:
             deals_without_activities_count += 1
 
@@ -301,6 +332,7 @@ def compute_deals_check_result(client: Any, token: str) -> DealsCheckResult:
         open_deals=open_deals,
         stages=stages,
         pipelines=pipelines,
+        activities_count_by_deal=activities_count_by_deal,
     )
     non_conforming_late_stage_deals = compute_non_conforming_late_stage_deals(
         open_deals=open_deals,

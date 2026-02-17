@@ -63,6 +63,11 @@ def deals_check(
     funnel_table.add_column("% without probability", justify="right")
     funnel_table.add_column("% without expected close date", justify="right", no_wrap=True)
     funnel_table.add_column("% with past expected close date", justify="right", no_wrap=True)
+    funnel_table.add_column(
+        "% without activities with future expected close date",
+        justify="right",
+        no_wrap=True,
+    )
 
     for stats in result.funnel_late_stage_stats:
         funnel_table.add_row(
@@ -71,6 +76,7 @@ def deals_check(
             f"{stats.deals_without_probability_percentage:.2f}%",
             f"{stats.deals_without_expected_close_date_percentage:.2f}%",
             f"{stats.deals_with_past_expected_close_date_percentage:.2f}%",
+            (f"{stats.deals_without_activities_with_future_expected_close_date_percentage:.2f}%"),
         )
 
     console.print(summary_table)

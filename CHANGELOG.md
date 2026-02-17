@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- New late-stage funnel metric: `% without activities with expected close date set in the future`.
+
 ## [0.1.0a1] - 2026-02-15
 
 ### Added

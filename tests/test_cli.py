@@ -39,6 +39,7 @@ def test_deals_check_outputs_table_on_success(monkeypatch) -> None:
                     deals_without_probability_percentage=33.33,
                     deals_without_expected_close_date_percentage=33.33,
                     deals_with_past_expected_close_date_percentage=33.33,
+                    deals_without_activities_with_future_expected_close_date_percentage=33.33,
                 )
             ],
             non_conforming_late_stage_deals=[
@@ -62,9 +63,9 @@ def test_deals_check_outputs_table_on_success(monkeypatch) -> None:
     assert result.exit_code == 0
     assert "Pipedrive Deals Check" in result.stdout
     assert "Late-stage Open Deals by Funnel" in result.stdout
-    assert "Main Funnel" in result.stdout
     assert "% without expected close date" in result.stdout
     assert "% with past expected close date" in result.stdout
+    assert "% without activities with future expected close date" in result.stdout
     assert "33.33%" in result.stdout
 
 

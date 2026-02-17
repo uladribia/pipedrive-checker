@@ -82,6 +82,7 @@ class FunnelLateStageStats(BaseModel):
     deals_without_probability_percentage: float
     deals_without_expected_close_date_percentage: float
     deals_with_past_expected_close_date_percentage: float
+    deals_without_activities_with_future_expected_close_date_percentage: float
 
 
 class NonConformingDeal(BaseModel):

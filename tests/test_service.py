@@ -1,11 +1,16 @@
 """Tests for service logic."""
 
+from datetime import date
 from pathlib import Path
 
 import pytest
 
-from pipedrive_checker.models import DealsCheckResult
-from pipedrive_checker.service import compute_deals_check_result, get_api_token
+from pipedrive_checker.models import Deal, DealsCheckResult, Pipeline, Stage
+from pipedrive_checker.service import (
+    compute_deals_check_result,
+    compute_funnel_late_stage_stats,
+    get_api_token,
+)
 
 
 class FakeResponse:
@@ -96,6 +101,7 @@ def test_compute_deals_check_result_counts_deals_without_activities() -> None:
     assert funnel_stats.deals_without_probability_percentage == 50.0
     assert funnel_stats.deals_without_expected_close_date_percentage == 50.0
     assert funnel_stats.deals_with_past_expected_close_date_percentage == 50.0
+    assert funnel_stats.deals_without_activities_with_future_expected_close_date_percentage == 0.0
 
     assert len(result.non_conforming_late_stage_deals) == 2
     assert result.non_conforming_late_stage_deals[0].deal_owner == "Alice"
@@ -107,6 +113,39 @@ def test_compute_deals_check_result_counts_deals_without_activities() -> None:
     assert result.non_conforming_late_stage_deals[1].issues == [
         "Expected close date is in the past"
     ]
+
+
+def test_compute_funnel_late_stage_stats_tracks_no_activity_with_future_date() -> None:
+    """It should compute no-activity late-stage deals with future close date percentage."""
+    stats = compute_funnel_late_stage_stats(
+        open_deals=[
+            Deal(
+                id=10,
+                title="Future + no activities",
+                pipeline_id=7,
+                stage_id=72,
+                expected_close_date="2030-01-02",
+            ),
+            Deal(
+                id=11,
+                title="Future + has activities",
+                pipeline_id=7,
+                stage_id=73,
+                expected_close_date="2030-01-03",
+            ),
+        ],
+        stages=[
+            Stage(id=71, pipeline_id=7, name="A", order_nr=1),
+            Stage(id=72, pipeline_id=7, name="B", order_nr=2),
+            Stage(id=73, pipeline_id=7, name="C", order_nr=3),
+        ],
+        pipelines=[Pipeline(id=7, name="Pipeline 7")],
+        activities_count_by_deal={10: 0, 11: 2},
+        today=date(2030, 1, 1),
+    )
+
+    assert len(stats) == 1
+    assert stats[0].deals_without_activities_with_future_expected_close_date_percentage == 50.0
 
 
 def test_get_api_token_loads_from_dotenv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
