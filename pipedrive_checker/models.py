@@ -96,6 +96,7 @@ class NonConformingDeal(BaseModel):
     deal_id: int
     deal_title: str
     deal_owner: str
+    probability: float | int | None
     issues: list[str]
 
 

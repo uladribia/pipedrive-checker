@@ -112,10 +112,12 @@ def test_compute_deals_check_result_counts_deals_without_activities() -> None:
     alice = result.non_conforming_late_stage_deals[0]
     assert alice.deal_owner == "Alice"
     assert alice.stage_name == "Stage B"
+    assert alice.probability is None
     assert alice.issues == ["Missing probability", "Missing expected close date"]
     bob = result.non_conforming_late_stage_deals[1]
     assert bob.deal_owner == "Bob"
     assert bob.stage_name == "Stage C"
+    assert bob.probability == 80
     assert bob.issues == ["Expected close date is in the past"]
 
 

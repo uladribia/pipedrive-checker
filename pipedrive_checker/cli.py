@@ -121,15 +121,18 @@ def deals_check(
         extended_table.add_column("Funnel", style="cyan")
         extended_table.add_column("Stage", style="cyan")
         extended_table.add_column("Owner")
+        extended_table.add_column("Probability", justify="right")
         extended_table.add_column("Deal ID", justify="right")
         extended_table.add_column("Deal title")
         extended_table.add_column("Issues")
 
         for deal in result.non_conforming_late_stage_deals:
+            probability = f"{int(deal.probability)}%" if deal.probability is not None else "—"
             extended_table.add_row(
                 deal.funnel_name,
                 deal.stage_name,
                 deal.deal_owner,
+                probability,
                 str(deal.deal_id),
                 deal.deal_title,
                 "; ".join(deal.issues),

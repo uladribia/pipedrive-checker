@@ -65,6 +65,7 @@ def test_deals_check_outputs_table_on_success(monkeypatch) -> None:
                     deal_id=1,
                     deal_title="Deal 1",
                     deal_owner="Alice",
+                    probability=None,
                     issues=["Missing probability"],
                 )
             ],
@@ -109,6 +110,7 @@ def test_deals_check_outputs_extended_table(monkeypatch) -> None:
                     deal_id=123,
                     deal_title="Deal X",
                     deal_owner="Bob",
+                    probability=75,
                     issues=["Missing expected close date"],
                 )
             ],
