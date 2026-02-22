@@ -1,5 +1,7 @@
 """Typer CLI entrypoint for Pipedrive deals checks."""
 
+import json
+import os
 from importlib.metadata import version as package_version
 from typing import NoReturn
 
@@ -12,21 +14,28 @@ from pipedrive_checker.logging_config import configure_logging
 from pipedrive_checker.models import DealsCheckResult
 from pipedrive_checker.service import compute_deals_check_result, get_api_token
 
+APP_NAME = "pipedrive-checker"
+
 app = typer.Typer(help="Pipedrive checker CLI")
-console = Console(width=160)
+
+_no_color = bool(os.environ.get("NO_COLOR"))
+console = Console(width=160, no_color=_no_color)
+err_console = Console(stderr=True, no_color=_no_color)
+
 logger = configure_logging()
 
 
 def _version_callback(value: bool) -> None:
     if value:
-        console.print(package_version("pipedrive-checker"))
+        print(package_version("pipedrive-checker"))
         raise typer.Exit()
 
 
 def _fail(log_msg: str, error: Exception) -> NoReturn:
-    """Log, print and exit with code 1."""
+    """Log, print to stderr and exit with code 1."""
     logger.error(log_msg, error)
-    console.print(f"[red]{error}[/red]")
+    err_console.print(f"{APP_NAME}: {error}")
+    err_console.print(f"Try '{APP_NAME} --help'")
     raise typer.Exit(code=1)
 
 
@@ -113,7 +122,7 @@ def main(
     """Pipedrive checker CLI."""
 
 
-@app.command("deals_check")
+@app.command("deals-check")
 def deals_check(
     extended: bool = typer.Option(
         False,
@@ -126,9 +135,25 @@ def deals_check(
         min=1,
         help="Number of latest stages to include in funnel metrics.",
     ),
+    json_output: bool = typer.Option(
+        False,
+        "--json",
+        help="Output as JSON (implies --quiet).",
+    ),
+    quiet: bool = typer.Option(
+        False,
+        "--quiet",
+        help="Suppress progress output.",
+    ),
 ) -> None:
     """Output deal quality tables for open deals and late-stage funnel checks."""
-    logger.info("deals_check started | extended=%s | stages=%s", extended, stages)
+    logger.info(
+        "deals-check started | extended=%s | stages=%s | json=%s | quiet=%s",
+        extended,
+        stages,
+        json_output,
+        quiet,
+    )
 
     try:
         token = get_api_token()
@@ -147,13 +172,16 @@ def deals_check(
     except httpx.HTTPError as error:
         _fail("HTTP error while computing deals check: %s", error)
 
-    console.print(_build_summary_table(result, stages))
-    console.print(_build_funnel_table(result, stages))
-    if extended:
-        console.print(_build_extended_table(result))
+    if json_output:
+        print(json.dumps(result.model_dump(), indent=2))
+    elif not quiet:
+        console.print(_build_summary_table(result, stages))
+        console.print(_build_funnel_table(result, stages))
+        if extended:
+            console.print(_build_extended_table(result))
 
     logger.info(
-        "deals_check finished | stages=%s | open_deals=%s | late_stage=%s "
+        "deals-check finished | stages=%s | open_deals=%s | late_stage=%s "
         "| late_stage_without_activities=%s | non_conforming=%s",
         stages,
         result.open_deals_count,
