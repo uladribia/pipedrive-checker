@@ -90,6 +90,7 @@ def _build_extended_table(result: DealsCheckResult) -> Table:
     table = Table(title="Non-conforming Late-stage Deals (Extended)")
     table.add_column("Funnel", style="cyan")
     table.add_column("Stage", style="cyan")
+    table.add_column("Organization")
     table.add_column("Owner")
     table.add_column("Probability", justify="right")
     table.add_column("Deal ID", justify="right")
@@ -100,6 +101,7 @@ def _build_extended_table(result: DealsCheckResult) -> Table:
         table.add_row(
             deal.funnel_name,
             deal.stage_name,
+            deal.organization_name or "—",
             deal.deal_owner,
             probability,
             str(deal.deal_id),

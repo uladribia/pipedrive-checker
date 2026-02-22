@@ -309,6 +309,7 @@ def compute_non_conforming_late_stage_deals(
                         deal_id=deal.id,
                         deal_title=deal.title,
                         deal_owner=owner,
+                        organization_name=deal.org_name,
                         probability=deal.probability,
                         issues=issues,
                     ),

@@ -48,6 +48,7 @@ class FakeClient:
                             "activities_count": 0,
                             "last_activity_date": None,
                             "next_activity_date": None,
+                            "org_name": "Acme Corp",
                         },
                         {
                             "id": 2,
@@ -60,6 +61,7 @@ class FakeClient:
                             "activities_count": 1,
                             "last_activity_date": "2020-01-01",
                             "next_activity_date": None,
+                            "org_name": None,
                         },
                     ],
                 }
@@ -113,11 +115,13 @@ def test_compute_deals_check_result_counts_deals_without_activities() -> None:
     assert alice.deal_owner == "Alice"
     assert alice.stage_name == "Stage B"
     assert alice.probability is None
+    assert alice.organization_name == "Acme Corp"
     assert alice.issues == ["Missing probability", "Missing expected close date"]
     bob = result.non_conforming_late_stage_deals[1]
     assert bob.deal_owner == "Bob"
     assert bob.stage_name == "Stage C"
     assert bob.probability == 80
+    assert bob.organization_name is None
     assert bob.issues == ["Expected close date is in the past"]
 
 

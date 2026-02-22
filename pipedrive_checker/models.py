@@ -23,6 +23,7 @@ class Deal(_PipedriveBase):
     activities_count: int | None = None
     last_activity_date: str | None = None
     next_activity_date: str | None = None
+    org_name: str | None = None
 
 
 class DealsResponse(_PipedriveBase):
@@ -88,6 +89,7 @@ class NonConformingDeal(BaseModel):
     deal_id: int
     deal_title: str
     deal_owner: str
+    organization_name: str | None = None
     probability: float | int | None
     issues: list[str]
 

@@ -41,6 +41,7 @@ def _make_result(
                 deal_id=1,
                 deal_title="Deal 1",
                 deal_owner="Alice",
+                organization_name="Acme Corp",
                 probability=None,
                 issues=["Missing probability"],
             )
@@ -112,6 +113,7 @@ def test_deals_check_outputs_extended_table(monkeypatch) -> None:
                     deal_id=123,
                     deal_title="Deal X",
                     deal_owner="Bob",
+                    organization_name="Globex",
                     probability=75,
                     issues=["Missing expected close date"],
                 )
@@ -124,6 +126,8 @@ def test_deals_check_outputs_extended_table(monkeypatch) -> None:
 
     assert result.exit_code == 0
     assert "Non-conforming Late-stage Deals (Extended)" in result.stdout
+    assert "Organization" in result.stdout
+    assert "Globex" in result.stdout
     assert "Deal X" in result.stdout
     assert "Bob" in result.stdout
     assert "Missing expected close date" in result.stdout

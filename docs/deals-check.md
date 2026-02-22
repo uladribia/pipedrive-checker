@@ -49,7 +49,7 @@ Per-funnel metrics for deals in the selected late stages:
 
 ### Extended table (--extended)
 
-Lists each non-conforming deal with funnel, stage, owner, probability, deal ID, title, and issues.
+Lists each non-conforming deal with funnel, stage, organization, owner, probability, deal ID, title, and issues.
 
 ## Examples
 
