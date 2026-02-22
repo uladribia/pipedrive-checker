@@ -93,7 +93,6 @@ def _build_extended_table(result: DealsCheckResult) -> Table:
     table.add_column("Organization")
     table.add_column("Owner")
     table.add_column("Probability", justify="right")
-    table.add_column("Deal ID", justify="right")
     table.add_column("Deal title")
     table.add_column("Issues")
     for deal in result.non_conforming_late_stage_deals:
@@ -104,7 +103,6 @@ def _build_extended_table(result: DealsCheckResult) -> Table:
             deal.organization_name or "—",
             deal.deal_owner,
             probability,
-            str(deal.deal_id),
             deal.deal_title,
             "; ".join(deal.issues),
         )
