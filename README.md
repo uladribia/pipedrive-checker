@@ -1,5 +1,7 @@
 # pipedrive-checker
 
+*WARNING: This repo was a temporary test, no longer in use as agentic capabilities have progressed!*
+
 CLI tool to check open-deal hygiene metrics in Pipedrive.
 
 Current release: **v0.2.0a1**.
